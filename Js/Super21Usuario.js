@@ -110,30 +110,22 @@ async function cargarSaldo() {
     mensaje.innerText = "Cargando cuenta...";
 
     try {
-        if (idCuenta === null) throw new Error("No hay una sesión iniciada");
+        const token = localStorage.getItem("token");
+        if (!token) throw new Error("Debes iniciar sesión para jugar con créditos");
 
-        let cuenta = null;
-        const datosGuardados = localStorage.getItem("cuenta_activa");
-        if (datosGuardados) {
-            const datos = JSON.parse(datosGuardados);
-            if (String(datos.id) === String(idCuenta)) cuenta = datos;
-        }
+        const respuesta = await fetch("/api/perfil", {
+            headers: { "Authorization": "Bearer " + token }
+        });
 
-        if (!cuenta) {
-            let respuesta = await fetch("Json/Cuentas.json");
-            if (!respuesta.ok) respuesta = await fetch("Cuentas.json");
-            if (!respuesta.ok) throw new Error("No se encontró Cuentas.json");
-            const cuentas = await respuesta.json();
-            cuenta = cuentas.find(c => String(c.id) === String(idCuenta));
-            if (cuenta) localStorage.setItem("cuenta_activa", JSON.stringify(cuenta));
+        if (respuesta.status === 401) {
+            localStorage.removeItem("token");
+            throw new Error("Tu sesión expiró. Inicia sesión nuevamente");
         }
-        if (!cuenta) throw new Error("La sesión no corresponde a una cuenta");
+        if (!respuesta.ok) throw new Error("No se pudo cargar tu perfil");
 
-        const guardado = localStorage.getItem("creditos_" + idCuenta);
-        saldo = guardado === null ? Number(cuenta.creditos) : Number(guardado);
-        if (!Number.isFinite(saldo) || saldo < 0 || saldo > LIMITE) {
-            throw new Error("El saldo guardado no es válido");
-        }
+        const cuenta = await respuesta.json();
+        idCuenta = cuenta.id;
+        saldo = Number(cuenta.creditos);
 
         actualizarSaldo();
         mensaje.innerText = "";
@@ -179,11 +171,11 @@ function apostar(evento) {
     juego.start();
 }
 
-function terminarPartida(resultado) {
+async function terminarPartida(resultado) {
+    const apuestaJugada = apuesta;
     if (resultado === "ganar") saldo += apuesta * 1.5;
     if (resultado === "empatar") saldo += apuesta;
     saldo = Math.min(LIMITE, saldo);
-    // Permitir medios créditos cuando la apuesta es impar
     saldo = Math.round(saldo * 100) / 100;
     guardarSaldo();
     document.getElementById("pedir").disabled = true;
@@ -195,6 +187,24 @@ function terminarPartida(resultado) {
     cuadro.innerText = textos[resultado];
     cuadro.style.display = "block";
     apuesta = 0;
+
+    // Guardar partida y nuevo saldo en MongoDB
+    const token = localStorage.getItem("token");
+    if (token) {
+        fetch("/api/registros", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify({
+                juego: "Super 21",
+                resultado: resultado,
+                apuesta: apuestaJugada,
+                saldoFinal: saldo
+            })
+        }).catch(err => console.error("Error guardando partida:", err));
+    }
 }
 
 class BlackjackUsuario {

@@ -56,9 +56,9 @@
 
                                 <div class="datos">
                                     <div class="mb-2">Estadísticas</div>
-                                    <div>Partidas: 0</div>
-                                    <div>Victorias: 0</div>
-                                    <div>Derrotas: 0</div>
+                                    <div>Partidas: <span x-text="estadisticas.partidas">0</span></div>
+                                    <div>Victorias: <span x-text="estadisticas.victorias">0</span></div>
+                                    <div>Derrotas: <span x-text="estadisticas.derrotas">0</span></div>
                                 </div>
 
                                 <form class="datos" x-show="cuenta.tipo === 'admin'"

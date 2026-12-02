@@ -28,36 +28,47 @@ function azar(n) {
 }
 
 async function cargarSaldo() {
-    if (idCuenta === null) return;
+    const token = localStorage.getItem("token");
+    if (!token) {
+        idCuenta = null;
+        return;
+    }
     try {
-        let cuenta = null;
-        const datosGuardados = localStorage.getItem("cuenta_activa");
-        if (datosGuardados) {
-            const datos = JSON.parse(datosGuardados);
-            if (String(datos.id) === String(idCuenta)) cuenta = datos;
+        const respuesta = await fetch("/api/perfil", {
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!respuesta.ok) {
+            localStorage.removeItem("token");
+            idCuenta = null;
+            return;
         }
-
-        if (!cuenta) {
-            let respuesta = await fetch("Json/Cuentas.json");
-            if (!respuesta.ok) respuesta = await fetch("Cuentas.json");
-            if (!respuesta.ok) throw new Error("No se encontró Cuentas.json");
-            const cuentas = await respuesta.json();
-            cuenta = cuentas.find(c => String(c.id) === String(idCuenta));
-            if (cuenta) localStorage.setItem("cuenta_activa", JSON.stringify(cuenta));
-        }
-        if (!cuenta) throw new Error("La sesión no corresponde a una cuenta");
-
-        const guardado = localStorage.getItem("creditos_" + idCuenta);
-        saldo = guardado === null ? Number(cuenta.creditos) : Number(guardado);
-        if (!Number.isFinite(saldo) || saldo < 0 || saldo > LIMITE) {
-            throw new Error("El saldo guardado no es válido");
-        }
+        const cuenta = await respuesta.json();
+        idCuenta = cuenta.id;
+        saldo = Number(cuenta.creditos);
         saldoListo = true;
         actualizarSaldo();
     } catch (error) {
         saldoListo = false;
         console.error("Error al cargar la cuenta:", error);
     }
+}
+
+function registrarPartidaRuleta(resultado, apuestaBase) {
+    const token = localStorage.getItem("token");
+    if (!token || idCuenta === null) return;
+    fetch("/api/registros", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+            juego: "Ruleta Rusa",
+            resultado: resultado,
+            apuesta: apuestaBase,
+            saldoFinal: saldo
+        })
+    }).catch(err => console.error("Error guardando partida:", err));
 }
 
 function actualizarSaldo() {
@@ -197,6 +208,7 @@ class RuletaRusa {
             if (this.#seguros >= MAX_SEGUROS) {
                 this.#setFase("fin");
                 this.#actualizarPanel();
+                registrarPartidaRuleta("ganar", this.#base);
                 mostrarMensaje(`¡Sobreviviste a las ${MAX_SEGUROS} recámaras vacías! La bala era la última. La ronda termina.`);
                 return;
             }
@@ -209,6 +221,7 @@ class RuletaRusa {
         if (idCuenta !== null) {
             saldo = 0;
             guardarSaldo();
+            registrarPartidaRuleta("perder", this.#base);
         }
         this.#mult = 0;
         this.#mostrarSimbolo("Imagenes/calavera.png", 0);
@@ -219,6 +232,7 @@ class RuletaRusa {
 
     desistir() {
         if (this.#fase !== "disparos" || this.#ocupado) return;
+        if (this.#seguros > 0) registrarPartidaRuleta("ganar", this.#base);
         const conservado = saldo;
         this.reiniciar();
         mostrarMensaje(idCuenta !== null

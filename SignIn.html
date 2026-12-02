@@ -9,6 +9,9 @@
           integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
           crossorigin="anonymous">
     <link rel="stylesheet" href="Css/Sesion.css">
+    <style>[x-cloak] { display: none !important; }</style>
+    <script src="Js/Registro.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 </head>
 <body class="d-flex flex-column">
     <div class="barra">
@@ -30,22 +33,23 @@
     </div>
 
     <div class="container flex-grow-1 d-flex align-items-center justify-content-center py-4 py-md-5">
-        <div class="cuadro rounded-4 p-4 p-sm-5">
+        <div class="cuadro rounded-4 p-4 p-sm-5" x-data="registro()">
             <div class="text-center mb-4">
                 <p class="texto-dorado small text-uppercase fw-semibold mb-2">Esquilax Bet</p>
                 <h1 class="titulo-sesion mb-3">Crear cuenta</h1>
-                <p id="descripcion" class="texto-suave small mb-0">Crea una cuenta para poder ingresar fondos. Recuerda que, al tratarse de una página que gestiona dinero, debes cumplir con los requisitos legales de mayoría de edad.</p>
+                <p id="descripcion" class="texto-suave small mb-0">Crea una cuenta para recibir 1000 créditos iniciales y guardar tus partidas.</p>
             </div>
-            <form id="CrearCuenta">
+            <form id="CrearCuenta" @submit.prevent="registrar()">
                 <div class="mb-3">
-                    <label for="nuevo-usuario" class="form-label">Correo</label>
-                    <input type="text" id="nuevo-usuario" name="nuevo-usuario" class="form-control" autocomplete="username" inputmode="email" required>
+                    <label for="nuevo-usuario" class="form-label">Usuario o Correo</label>
+                    <input type="text" id="nuevo-usuario" name="nuevo-usuario" class="form-control" autocomplete="username" x-model="usuario" required minlength="3">
                 </div>
                 <div class="mb-4">
-                    <label for="nueva-contraseña" class="form-label">Contraseña</label>
-                    <input type="password" id="nueva-contraseña" name="nueva-contraseña" class="form-control" autocomplete="new-password" required>
+                    <label for="nueva-contraseña" class="form-label">Contraseña (mínimo 6 caracteres)</label>
+                    <input type="password" id="nueva-contraseña" name="nueva-contraseña" class="form-control" autocomplete="new-password" x-model="clave" required minlength="6">
                 </div>
-                <input type="submit" class="btn btn-dorado btn-lg w-100" value="Crear cuenta">
+                <input type="submit" class="btn btn-dorado btn-lg w-100" :value="enviando ? 'Creando cuenta...' : 'Crear cuenta'" :disabled="enviando">
+                <p class="text-center small mt-3 mb-0" :class="exito ? 'text-success' : 'text-danger'" x-show="mensaje !== ''" x-text="mensaje" x-cloak></p>
             </form>
             <p class="texto-suave small text-center mt-4 mb-0">¿Ya tienes cuenta? <a href="Login.html" class="enlace-sesion">Iniciar sesión</a></p>
         </div>
@@ -53,6 +57,5 @@
     <div class="pie py-3 text-center">
         <div class="container texto-suave small">Esquilax Bet · Proyecto universitario · Demostración</div>
     </div>
-    <script src="Js/Sesion.js"></script>
 </body>
 </html>
