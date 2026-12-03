@@ -10,47 +10,8 @@ const resultado = document.getElementById("resultadoss");
 const pedir = document.getElementById("pedir");
 const plantar = document.getElementById("plantar");
 
-<<<<<<< Updated upstream
-    try {
-        if (idCuenta === null) throw new Error("No hay una sesión iniciada");
-
-        let cuenta = null;
-        const datosGuardados = localStorage.getItem("cuenta_activa");
-        if (datosGuardados) {
-            const datos = JSON.parse(datosGuardados);
-            if (String(datos.id) === String(idCuenta)) cuenta = datos;
-        }
-
-        if (!cuenta) {
-            let respuesta = await fetch("Json/Cuentas.json");
-            if (!respuesta.ok) respuesta = await fetch("Cuentas.json");
-            if (!respuesta.ok) throw new Error("No se encontró Cuentas.json");
-            const cuentas = await respuesta.json();
-            cuenta = cuentas.find(c => String(c.id) === String(idCuenta));
-            if (cuenta) localStorage.setItem("cuenta_activa", JSON.stringify(cuenta));
-        }
-        if (!cuenta) throw new Error("La sesión no corresponde a una cuenta");
-
-        const guardado = localStorage.getItem("creditos_" + idCuenta);
-        saldo = guardado === null ? Number(cuenta.creditos) : Number(guardado);
-        if (!Number.isFinite(saldo) || saldo < 0 || saldo > LIMITE) {
-            throw new Error("El saldo guardado no es válido");
-        }
-
-        actualizarSaldo();
-        mensaje.innerText = "";
-        boton.disabled = false;
-    } catch (error) {
-        mensaje.innerText = error.message;
-        console.error("Error al cargar la cuenta:", error);
-    }
-}
-
-function actualizarSaldo() {
-=======
 function mostrarSaldo(creditos) {
     saldo = creditos;
->>>>>>> Stashed changes
     document.getElementById("saldo").innerText = saldo;
     document.getElementById("saldo-final").innerText = saldo;
 }
@@ -110,24 +71,6 @@ async function apostar(evento) {
         return;
     }
 
-<<<<<<< Updated upstream
-function terminarPartida(resultado) {
-    if (resultado === "ganar") saldo += apuesta * 1.5;
-    if (resultado === "empatar") saldo += apuesta;
-    saldo = Math.min(LIMITE, saldo);
-    // Permitir medios créditos cuando la apuesta es impar
-    saldo = Math.round(saldo * 100) / 100;
-    guardarSaldo();
-    document.getElementById("pedir").disabled = true;
-    document.getElementById("plantar").disabled = true;
-    document.documentElement.classList.remove("en-partida");
-    document.documentElement.classList.add("partida-terminada");
-    const textos = {ganar:"¡Ganaste!", empatar:"¡Empate!", perder:"¡Perdiste!"};
-    let cuadro = document.getElementById("resultadoss");
-    cuadro.innerText = textos[resultado];
-    cuadro.style.display = "block";
-    apuesta = 0;
-=======
     ocupada = true;
     botonApostar.disabled = true;
     errorApuesta.innerText = "Enviando apuesta...";
@@ -141,7 +84,6 @@ function terminarPartida(resultado) {
         ocupada = false;
         botonApostar.disabled = false;
     }
->>>>>>> Stashed changes
 }
 
 async function jugarTurno(accion) {

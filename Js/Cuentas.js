@@ -2,56 +2,21 @@ function cuentaInicio() {
     return {
         cuenta: null,
         creditos: 0,
+        estadisticas: { partidas: 0, victorias: 0, derrotas: 0 },
         nuevoSaldo: "",
         mensaje: "",
         cargando: true,
         mostrarMenu: false,
 
         async cargarCuenta() {
-            let id = localStorage.getItem("sesion");
+            const token = localStorage.getItem("token");
 
-            if (id !== null) {
-                try {
-                    let guardada = localStorage.getItem("cuenta_activa");
-                    if (guardada) {
-                        let datos = JSON.parse(guardada);
-                        if (String(datos.id) === id) this.cuenta = datos;
-                    }
-                    if (!this.cuenta) {
-                        let respuesta = await fetch("Json/Cuentas.json");
-                        if (!respuesta.ok) respuesta = await fetch("Cuentas.json");
-                        if (!respuesta.ok) throw new Error("No se pudo cargar");
-                        const cuentas = await respuesta.json();
-                        this.cuenta = cuentas.find(c => String(c.id) === id) || null;
-                        if (this.cuenta) localStorage.setItem("cuenta_activa", JSON.stringify(this.cuenta));
-                    }
-
-                    if (this.cuenta) {
-                        let saldoGuardado = localStorage.getItem("creditos_" + id);
-                        if (saldoGuardado === null) {
-                            this.creditos = this.cuenta.creditos;
-                        } else {
-                            this.creditos = Number(saldoGuardado);
-                        }
-                    }
-                } catch (error) {
-                    this.mensaje = "Error al cargar la cuenta";
-                }
+            if (!token) {
+                this.limpiarSesionLocal();
+                this.cargando = false;
+                return;
             }
-            this.cargando = false;
-        },
 
-<<<<<<< Updated upstream
-        actualizarCreditos() {
-            if (this.cuenta) {
-                let guardado = localStorage.getItem("creditos_" + this.cuenta.id);
-                if (guardado !== null) this.creditos = Number(guardado);
-            }
-        },
-
-        modificarSaldo() {
-            if (!this.cuenta || this.cuenta.tipo !== "admin") return;
-=======
             try {
                 const resPerfil = await fetch("/api/perfil", {
                     headers: { "Authorization": "Bearer " + token }
@@ -102,7 +67,6 @@ function cuentaInicio() {
         async modificarSaldo() {
             const token = localStorage.getItem("token");
             if (!this.cuenta || this.cuenta.tipo !== "admin" || !token) return;
->>>>>>> Stashed changes
 
             let saldo = Number(this.nuevoSaldo);
             if (this.nuevoSaldo === "" || !Number.isInteger(saldo) || saldo < 0 || saldo > 10000) {
@@ -110,13 +74,6 @@ function cuentaInicio() {
                 return;
             }
 
-<<<<<<< Updated upstream
-            this.creditos = saldo;
-            localStorage.setItem("creditos_" + this.cuenta.id, saldo);
-            window.dispatchEvent(new Event("saldo-actualizado"));
-            this.mensaje = "Saldo actualizado";
-            this.nuevoSaldo = "";
-=======
             try {
                 const res = await fetch("/api/perfil/creditos", {
                     method: "PUT",
@@ -145,12 +102,10 @@ function cuentaInicio() {
             localStorage.removeItem("sesion");
             localStorage.removeItem("cuenta_activa");
             this.cuenta = null;
->>>>>>> Stashed changes
         },
 
         cerrarSesion() {
-            localStorage.removeItem("sesion");
-            localStorage.removeItem("cuenta_activa");
+            this.limpiarSesionLocal();
             window.location.href = "index.html";
         }
     };
