@@ -1,114 +1,16 @@
-//cartas
-class Card{
-    #val;
-    #pinta; 
-
-    constructor(val, pinta){
-        this.#val = val;
-        this.#pinta = pinta; 
-    }
-    getVal(){ return this.#val; }
-    getPinta(){  return this.#pinta; }
-    getValNumeric(){
-        if(isNaN(this.#val)){ // A, J, Q, K
-            if (this.#val === "A") return 11;
-            return 10;
-        }
-        return parseInt(this.#val);
-    }
-    isAce(){ return this.#val === "A"; }
-    getImageCode(){ return `${this.#val}-${this.#pinta}`; }
-}
-
-//crar los mazos 
-class CreateCards{
-    #baraja; 
-
-    constructor(){
-        this.#baraja = []; 
-        this.buildMazo(); 
-    }
-
-    buildMazo(){
-        const values = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-        const pintas = ["C", "D", "H", "S"];
-        this.#baraja = []; 
-
-        for(let pi of pintas){
-            for(let v of values){
-                this.#baraja.push(new Card(v, pi));
-
-            }
-        }
-    }
-
-    /*ver(){
-        for(let i = 0; i < this.#baraja.length; i++){
-            console.log(this.#baraja[i]);
-        }
-    }*/
-
-    desordenarMazo(){
-        for(let i = 0; i < this.#baraja.length; i++){
-            let j = Math.floor(Math.random() * this.#baraja.length);
-            let temp = this.#baraja[i];
-            this.#baraja[i] = this.#baraja[j];
-            this.#baraja[j] = temp;
-        }
-    }
-
-    popCard(){
-        return this.#baraja.pop();
-    }
-}
-
-class Player{
-    #nombre;
-    #mano;
-    #score;
-    #aceCount;
-
-    constructor(nombre){
-        this.#nombre = nombre;
-        this.#mano = [];
-        this.#score = 0;
-        this.#aceCount = 0;
-    }
-    getNombre(){ return this.#nombre; }
-    getMano(){ return this.#mano; }
-    getScore(){ return this.#score; }
-    getAceCount(){ return this.#aceCount; }
-    addCard(card){
-        this.#mano.push(card);
-        this.#score += card.getValNumeric();
-        if (card.isAce()) {
-            this.#aceCount += 1;
-        }
-    }
-    getAdjustedScore(){
-        let currentScore = this.#score;
-        let currentAces = this.#aceCount;
-        while (currentScore > 21 && currentAces > 0) {
-            currentScore -= 10;
-            currentAces -= 1;
-        }
-        return currentScore;
-    }
-}
-
-// Blackjack para usuarios con créditos
-let idCuenta = localStorage.getItem("sesion");
 let saldo = 0;
-let apuesta = 0;
-let juego = null;
-const LIMITE = 10000;
+let partida = null;
+let ocupada = false;
 
-async function cargarSaldo() {
-    const mensaje = document.getElementById("error-apuesta");
-    const boton = document.querySelector("#form-apuesta button");
-    boton.disabled = true;
-    mensaje.innerText = "Cargando cuenta...";
+const formulario = document.getElementById("form-apuesta");
+const botonApostar = formulario.querySelector("button");
+const monto = document.getElementById("monto-apuesta");
+const errorApuesta = document.getElementById("error-apuesta");
+const resultado = document.getElementById("resultadoss");
+const pedir = document.getElementById("pedir");
+const plantar = document.getElementById("plantar");
 
+<<<<<<< Updated upstream
     try {
         if (idCuenta === null) throw new Error("No hay una sesión iniciada");
 
@@ -145,40 +47,70 @@ async function cargarSaldo() {
 }
 
 function actualizarSaldo() {
+=======
+function mostrarSaldo(creditos) {
+    saldo = creditos;
+>>>>>>> Stashed changes
     document.getElementById("saldo").innerText = saldo;
     document.getElementById("saldo-final").innerText = saldo;
 }
 
-function guardarSaldo() {
-    localStorage.setItem("creditos_" + idCuenta, saldo);
-    actualizarSaldo();
-    window.dispatchEvent(new Event("saldo-actualizado"));
+function mostrarCartas(id, cartas) {
+    const mano = document.getElementById(id);
+    mano.innerHTML = "";
+    for (const carta of cartas) {
+        const imagen = document.createElement("img");
+        imagen.src = "Imagenes/cards/" + carta + ".png";
+        mano.append(imagen);
+    }
 }
 
-function apostar(evento) {
+function mostrarPartida(estado) {
+    partida = estado.partida;
+    mostrarSaldo(estado.creditos);
+    if (!partida) return;
+
+    mostrarCartas("dealer-cards", partida.dealer);
+    mostrarCartas("player-cards", partida.jugador);
+    document.getElementById("dealer-sum").innerText = partida.puntosDealer ?? "";
+    document.getElementById("player-sum").innerText = partida.puntosJugador;
+
+    const terminada = partida.resultado !== null;
+    document.documentElement.classList.toggle("en-partida", !terminada);
+    document.documentElement.classList.toggle("partida-terminada", terminada);
+    const textos = { ganar: "¡Ganaste!", empatar: "¡Empate!", perder: "¡Perdiste!" };
+    resultado.innerText = terminada ? textos[partida.resultado] : "";
+    resultado.style.display = terminada ? "block" : "none";
+    informarSaldo(saldo, terminada);
+}
+
+async function cargarPartida() {
+    botonApostar.disabled = true;
+    errorApuesta.innerText = "Cargando cuenta...";
+    try {
+        const estado = await solicitarPartida("/api/partidas/actual");
+        mostrarSaldo(estado.creditos);
+        if (estado.partida?.juego === "Super 21") mostrarPartida(estado);
+        errorApuesta.innerText = estado.partida?.juego === "Ruleta Rusa"
+            ? "Termina la ronda pendiente en Ruleta Rusa para poder apostar." : "";
+    } catch (error) {
+        errorApuesta.innerText = error.message;
+    } finally {
+        botonApostar.disabled = false;
+    }
+}
+
+async function apostar(evento) {
     evento.preventDefault();
-    let monto = Number(document.getElementById("monto-apuesta").value);
-    if (!Number.isInteger(monto) || monto <= 0 || monto > saldo) {
-        document.getElementById("error-apuesta").innerText = "Ingresa una apuesta válida que no supere tu saldo";
+    if (ocupada || partida || botonApostar.disabled) return;
+
+    const apuesta = Number(monto.value);
+    if (!Number.isInteger(apuesta) || apuesta < 1 || apuesta > 10000) {
+        errorApuesta.innerText = "Ingresa una apuesta entera entre 1 y 10000.";
         return;
     }
-    apuesta = monto;
-    saldo -= apuesta;
-    guardarSaldo();
-    document.getElementById("error-apuesta").innerText = "";
-    document.documentElement.classList.add("en-partida");
-    document.documentElement.classList.remove("partida-terminada");
-    document.getElementById("dealer-cards").innerHTML = "";
-    document.getElementById("player-cards").innerHTML = "";
-    document.getElementById("dealer-sum").innerText = "";
-    document.getElementById("player-sum").innerText = "";
-    document.getElementById("resultadoss").style.display = "none";
-    document.getElementById("pedir").disabled = false;
-    document.getElementById("plantar").disabled = false;
-    juego = new BlackjackUsuario();
-    juego.start();
-}
 
+<<<<<<< Updated upstream
 function terminarPartida(resultado) {
     if (resultado === "ganar") saldo += apuesta * 1.5;
     if (resultado === "empatar") saldo += apuesta;
@@ -195,95 +127,60 @@ function terminarPartida(resultado) {
     cuadro.innerText = textos[resultado];
     cuadro.style.display = "block";
     apuesta = 0;
+=======
+    ocupada = true;
+    botonApostar.disabled = true;
+    errorApuesta.innerText = "Enviando apuesta...";
+    try {
+        const estado = await solicitarPartida("/api/partidas", { juego: "Super 21", apuesta });
+        errorApuesta.innerText = "";
+        mostrarPartida(estado);
+    } catch (error) {
+        errorApuesta.innerText = error.message;
+    } finally {
+        ocupada = false;
+        botonApostar.disabled = false;
+    }
+>>>>>>> Stashed changes
 }
 
-class BlackjackUsuario {
-    #deck;
-    #dealer;
-    #player;
-    #hiddenCard;
-    #hiddenImgElement;
-    #terminado;
+async function jugarTurno(accion) {
+    if (ocupada || !partida || partida.resultado) return;
 
-    constructor() {
-        this.#deck = new CreateCards();
-        this.#dealer = new Player("Dealer");
-        this.#player = new Player("Jugador");
-        this.#terminado = false;
-    }
-
-    start() {
-        this.#deck.desordenarMazo();
-        this.#hiddenCard = this.#deck.popCard();
-        this.#dealer.addCard(this.#hiddenCard);
-        this.#hiddenImgElement = document.createElement("img");
-        this.#hiddenImgElement.src = "Imagenes/cards/BACK.png";
-        document.getElementById("dealer-cards").append(this.#hiddenImgElement);
-        let carta = this.#deck.popCard();
-        this.#dealer.addCard(carta);
-        this.renderCard("dealer-cards", carta);
-        for (let i = 0; i < 2; i++) {
-            carta = this.#deck.popCard();
-            this.#player.addCard(carta);
-            this.renderCard("player-cards", carta);
-        }
-        document.getElementById("player-sum").innerText = this.#player.getAdjustedScore();
-    }
-
-    hit() {
-        if (this.#terminado) return;
-        let carta = this.#deck.popCard();
-        this.#player.addCard(carta);
-        this.renderCard("player-cards", carta);
-        let puntos = this.#player.getAdjustedScore();
-        document.getElementById("player-sum").innerText = puntos;
-        if (puntos > 21) {
-            this.#terminado = true;
-            terminarPartida("perder");
-        }
-    }
-
-    stay() {
-        if (this.#terminado) return;
-        this.#terminado = true;
-        this.#hiddenImgElement.src = "Imagenes/cards/" + this.#hiddenCard.getImageCode() + ".png";
-        while (this.#dealer.getAdjustedScore() < 17) {
-            let carta = this.#deck.popCard();
-            this.#dealer.addCard(carta);
-            this.renderCard("dealer-cards", carta);
-        }
-        let jugador = this.#player.getAdjustedScore();
-        let dealer = this.#dealer.getAdjustedScore();
-        document.getElementById("dealer-sum").innerText = dealer;
-        if (dealer > 21 || jugador > dealer) terminarPartida("ganar");
-        else if (jugador === dealer) terminarPartida("empatar");
-        else terminarPartida("perder");
-    }
-
-    renderCard(id, carta) {
-        let imagen = document.createElement("img");
-        imagen.src = "Imagenes/cards/" + carta.getImageCode() + ".png";
-        document.getElementById(id).append(imagen);
+    ocupada = true;
+    pedir.disabled = true;
+    plantar.disabled = true;
+    resultado.innerText = "Esperando respuesta...";
+    resultado.style.display = "block";
+    try {
+        const estado = await solicitarPartida("/api/partidas/accion", {
+            id: partida.id,
+            turno: partida.turno,
+            accion
+        });
+        mostrarPartida(estado);
+    } catch (error) {
+        resultado.innerText = error.message;
+    } finally {
+        ocupada = false;
+        pedir.disabled = Boolean(partida.resultado);
+        plantar.disabled = Boolean(partida.resultado);
     }
 }
 
-document.getElementById("form-apuesta").addEventListener("submit", apostar);
-document.getElementById("pedir").addEventListener("click", () => { if (juego) juego.hit(); });
-document.getElementById("plantar").addEventListener("click", () => { if (juego) juego.stay(); });
+formulario.addEventListener("submit", apostar);
+pedir.addEventListener("click", () => jugarTurno("pedir"));
+plantar.addEventListener("click", () => jugarTurno("plantar"));
 document.getElementById("otra-partida").addEventListener("click", () => {
     document.documentElement.classList.remove("partida-terminada");
-    document.getElementById("monto-apuesta").value = "";
-    juego = null;
+    pedir.disabled = false;
+    plantar.disabled = false;
+    monto.value = "";
+    partida = null;
 });
-cargarSaldo();
 
-// Sincronizar cuando el administrador modifica sus créditos desde el menú
-window.addEventListener("saldo-actualizado", function() {
-    if (!document.documentElement.classList.contains("en-partida")) {
-        let guardado = localStorage.getItem("creditos_" + idCuenta);
-        if (guardado !== null) {
-            saldo = Number(guardado);
-            actualizarSaldo();
-        }
-    }
+window.addEventListener("saldo-actualizado", evento => {
+    if (!partida || partida.resultado) mostrarSaldo(evento.detail.creditos);
 });
+
+cargarPartida();

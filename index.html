@@ -13,13 +13,14 @@
     <link rel="stylesheet" href="Css/Front.css">
     <link rel="stylesheet" href="Css/Busqueda.css">
     <script src="Js/BuscarJuegos.js" defer></script>
+    <script src="Js/Partidas.js"></script>
     <script src="Js/Cuentas.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
 </head>
 <body class="d-flex flex-column">
 
-    <div class="barra" x-data="cuentaInicio()" x-init="cargarCuenta()">
+    <div class="barra" x-data="cuentaInicio()" x-init="cargarCuenta()" @saldo-actualizado.window="actualizarCreditos($event)">
         <div class="container py-3 d-flex flex-wrap align-items-center justify-content-center justify-content-md-between gap-3">
             <div class="d-flex align-items-center gap-3">
                 <a href="index.html" class="btn btn-outline-dorado boton-icono" aria-label="Inicio">
