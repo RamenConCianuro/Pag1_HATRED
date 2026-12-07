@@ -1,0 +1,54 @@
+/* Dados: usa las variables y clases de Super21.css */
+.dato{background:#082b0a;border:1px solid rgba(213,173,83,.55);border-radius:10px;padding:8px;font-size:.85rem}
+.dato strong{display:block;color:var(--casino-dorado);font-size:1.25rem}
+.saldo-dado{min-width:130px}
+
+/* Dados 3D */
+.dice-row{--s:clamp(120px,32vw,200px);display:flex;justify-content:center;gap:calc(var(--s)*.55);padding:28px 0 36px;perspective:1400px}
+.die-wrap{width:var(--s);height:var(--s)}
+.die-wrap.toss{animation:toss 1.5s ease-in-out}
+.die-wrap:nth-child(2).toss{animation-delay:.08s}
+@keyframes toss{0%{transform:translate(0,0)}25%{transform:translate(-18px,-50px)}50%{transform:translate(14px,-10px)}70%{transform:translate(-8px,-26px)}100%{transform:translate(0,0)}}
+.die{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1.5s cubic-bezier(.2,.7,.2,1)}
+.face{position:absolute;inset:0;border-radius:14%;padding:13%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
+  background:radial-gradient(circle at 30% 25%,#3a3a3a 0%,#111 35%,#000 100%);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.07),inset 6px 6px 14px rgba(255,255,255,.12),inset -8px -8px 16px rgba(0,0,0,.8)}
+.f1{transform:translateZ(calc(var(--s)/2))}
+.f6{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
+.f3{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}
+.f4{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}
+.f2{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}
+.f5{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+.pip{width:78%;height:78%;margin:auto;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,#fff3b0 0%,#e8c779 30%,#d5ad53 60%,#7a5a14 100%);
+  box-shadow:inset 0 3px 5px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.15)}
+.resultado-msg{margin:6px 0 0;min-height:2.4rem;font-size:clamp(1.3rem,4.5vw,1.8rem);font-weight:bold;color:var(--casino-dorado)}
+.resultado-msg.win{color:#8fe3a5}.resultado-msg.lose{color:#ef5558}
+
+/* Panel de apuestas (centrado) */
+.panel-apuesta{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.panel-apuesta>*{width:100%}
+.tabs{display:flex;gap:6px}.tab{flex:1;padding-inline:4px}
+.options{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:92px;align-content:flex-start}
+.opt{min-width:56px;padding:9px 12px;border-radius:8px;border:1px solid var(--casino-dorado);background:transparent;color:var(--casino-dorado)}
+.opt:hover,.opt.sel{background:var(--casino-dorado);color:#16200f;font-weight:600}
+.opt.big{flex:1;padding:22px 10px;font-size:1.15rem}
+.opt small{display:block;font-size:.65rem;opacity:.8}
+.bet-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.bet-row input{width:130px;background:#082b0a;color:var(--casino-dorado);border-color:var(--casino-dorado);font-size:1.1rem}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.info .dato{text-align:center}
+.error-dado{min-height:1.2em;margin:0;color:#ef5558;font-size:.9rem}
+.panel-apuesta button:disabled,.panel-apuesta input:disabled{opacity:.45;cursor:not-allowed}
+
+/* Historial desplegable */
+.historial summary{cursor:pointer;padding:14px 16px;font-size:1.1rem;color:var(--casino-dorado);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.historial summary::-webkit-details-marker{display:none}
+.historial summary::after{content:"▾";transition:transform .25s}
+.historial[open] summary::after{transform:rotate(180deg)}
+.historial[open] summary{border-bottom:1px solid rgba(213,173,83,.4);margin-bottom:8px}
+.historial table{--bs-table-bg:transparent;--bs-table-color:var(--casino-texto);--bs-table-border-color:rgba(213,173,83,.25)}
+.historial th{color:var(--casino-dorado);font-weight:normal}
+.historial td.w{color:#8fe3a5}.historial td.l{color:#ef5558}.vacio td{text-align:center;opacity:.6}
+summary:focus-visible{outline:3px solid #f5eedc;outline-offset:-3px;border-radius:16px}
+@media (prefers-reduced-motion:reduce){.die{transition-duration:.01s}.die-wrap.toss{animation:none}}

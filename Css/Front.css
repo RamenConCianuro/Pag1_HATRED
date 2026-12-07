@@ -78,6 +78,7 @@ body {
 }
 
 .tarjeta-juego {
+    width: 100%;
     max-width: 580px;
     background: #0c1c12;
     border: 1px solid rgba(213, 173, 83, .55);
@@ -86,9 +87,12 @@ body {
 }
 
 .imagen-juego {
+    display: block;
     width: 100%;
-    aspect-ratio: 2 / 1;
+    height: auto;            /* ignora los atributos height del HTML */
+    aspect-ratio: 3 / 2;     /* mismo tamaño para todas las tarjetas */
     object-fit: cover;
+    object-position: center;
 }
 
 a:focus-visible {

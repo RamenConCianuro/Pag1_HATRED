@@ -7,7 +7,7 @@ Elastic IP del proyecto: `35.171.31.215`.
 ## Estructura y funcionamiento
 
 - `index.html`: inicio, catálogo de juegos y menú de cuenta.
-- `BlackJack.html` y `Ruleta.html`: vistas de los juegos.
+- `BlackJack.html`, `Ruleta.html` (Ruleta Rusa), `Dados.html` y `RuletaAmericana.html`: vistas de los juegos.
 - `Login.html` y `SignIn.html`: formularios de sesión y registro.
 - `Js/`, `Css/`, `Imagenes/`: recursos de la página. Alpine.js maneja los formularios y el menú. Las consultas a la API usan `fetch()`.
 - `Json/Catalogo.json`: catálogo público. `Json/Cuentas.json` es un archivo de la versión anterior y no participa en el inicio de sesión.
@@ -34,6 +34,7 @@ El inicio de sesión devuelve un JWT firmado que dura dos horas. El navegador lo
 | `GET /api/partidas/actual` | Cuenta activa | Recupera la partida en curso y el saldo disponible. |
 | `POST /api/partidas` | Cuenta activa | Inicia o retoma el juego y descuenta la apuesta una vez. |
 | `POST /api/partidas/accion` | Cuenta activa | Ejecuta una acción y liquida la partida si termina. |
+| `POST /api/ruleta-americana/giro` | Cuenta activa | Recibe las fichas de la mesa (`apuestas: [{clave, monto}]`), descuenta la apuesta, sortea una de las 38 casillas y paga en una sola escritura. |
 | `GET /api/registros` | Cuenta activa | Muestra las 20 partidas propias más recientes. |
 | `POST /api/registros` | Cuenta activa | Confirma una partida propia ya registrada por su identificador. |
 | `GET /api/estadisticas` | Cuenta activa | Cuenta todas las partidas, victorias y derrotas propias. |
@@ -41,6 +42,10 @@ El inicio de sesión devuelve un JWT firmado que dura dos horas. El navegador lo
 El servidor calcula el resultado y el pago. Guarda el saldo y el resultado pendiente de archivar en una sola escritura sobre el usuario. Luego archiva el registro por su identificador único. Si se interrumpe el archivado, la consulta del historial o el inicio de la siguiente partida lo reintenta.
 
 Cada cuenta tiene una partida activa a la vez y puede retomarla al recargar. En Super 21, las victorias pagan 1,5 veces la apuesta, los empates la devuelven y en las derrotas se pierde. En Ruleta Rusa se reserva el saldo con el que empieza la ronda. Los créditos que muestra la mesa durante la ronda son provisionales y se confirman al desistir o al terminar. Desistir sin disparar devuelve el saldo inicial. El saldo máximo es de 10.000 créditos.
+
+## Ruleta Americana
+
+La mesa tiene 38 casillas (0 a 36 y 00, que internamente es el 37). Con cuenta, el servidor valida cada apuesta contra la mesa, sortea con `randomInt(38)`, calcula el pago (pleno 35, división 17, calle 11, cuadro 8, seisena 5, docena y columna 2, apuestas simples 1; el 0 y el 00 no cuentan en las apuestas exteriores) y guarda saldo y registro igual que los otros juegos. El navegador solo anima la bola hasta la casilla recibida. En modo invitado se juega con 1000 puntos demo y el sorteo es local, sin créditos ni historial.
 
 ## Ejecutar en AWS
 

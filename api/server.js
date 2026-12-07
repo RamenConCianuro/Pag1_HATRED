@@ -422,6 +422,105 @@ app.post('/api/partidas/accion', async (req, res, next) => {
     }
 });
 
+// Ruleta Americana: 38 casillas (0..36 y 37 = "00"). La mesa define cada apuesta válida y su pago.
+const MESA_RULETA = (() => {
+    const rojos = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+    const rango = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+    const mesa = new Map();
+    const agregar = (clave, numeros, pago) => mesa.set(clave, { numeros: new Set(numeros), pago });
+    const combinacion = (numeros, pago) => agregar('x:' + [...numeros].sort((a, b) => a - b).join('-'), numeros, pago);
+
+    for (let n = 0; n <= 37; n++) agregar('n:' + n, [n], 35);
+    for (let n = 1; n <= 36; n++) {
+        const columna = Math.floor((n - 1) / 3);
+        const fila = 2 - ((n - 1) % 3);
+        if (columna < 11) combinacion([n, n + 3], 17);
+        if (fila < 2) combinacion([n, n - 1], 17);
+        if (columna < 11 && fila < 2) combinacion([n, n + 3, n - 1, n + 2], 8);
+        if (fila === 2) combinacion([n, n + 1, n + 2], 11);
+        if (fila === 2 && columna < 11) combinacion(rango(n, n + 5), 5);
+    }
+    [[0, 37], [0, 1], [37, 3], [0, 2], [37, 2]].forEach(par => combinacion(par, 17));
+    for (let k = 1; k <= 3; k++) {
+        agregar('col' + k, rango(1, 36).filter(n => n % 3 === k % 3), 2);
+        agregar('d' + k, rango(12 * k - 11, 12 * k), 2);
+    }
+    agregar('low', rango(1, 18), 1);
+    agregar('high', rango(19, 36), 1);
+    agregar('even', rango(1, 36).filter(n => n % 2 === 0), 1);
+    agregar('odd', rango(1, 36).filter(n => n % 2 === 1), 1);
+    agregar('red', [...rojos], 1);
+    agregar('black', rango(1, 36).filter(n => !rojos.has(n)), 1);
+    return mesa;
+})();
+
+function normalizarClave(clave) {
+    if (typeof clave !== 'string' || clave.length > 40) return null;
+    if (!clave.startsWith('x:')) return clave;
+    const numeros = clave.slice(2).split('-').map(Number);
+    return numeros.every(Number.isInteger) ? 'x:' + numeros.sort((a, b) => a - b).join('-') : null;
+}
+
+app.post('/api/ruleta-americana/giro', async (req, res, next) => {
+    try {
+        const cuenta = req.cuenta;
+        if (cuenta.partida) {
+            return res.status(409).json({ mensaje: 'Tienes una partida pendiente de ' + cuenta.partida.juego + '.' });
+        }
+
+        const lista = req.body?.apuestas;
+        if (!Array.isArray(lista) || lista.length === 0 || lista.length > 200) {
+            return res.status(400).json({ mensaje: 'Coloca al menos una ficha en el tablero.' });
+        }
+        const porClave = new Map();
+        let apuesta = 0;
+        for (const item of lista) {
+            const clave = normalizarClave(item?.clave);
+            if (!MESA_RULETA.has(clave) || !Number.isInteger(item.monto) || item.monto < 1 || item.monto > LIMITE) {
+                return res.status(400).json({ mensaje: 'La apuesta enviada es inválida.' });
+            }
+            porClave.set(clave, (porClave.get(clave) || 0) + item.monto);
+            apuesta += item.monto;
+        }
+        if (apuesta > cuenta.creditos) {
+            return res.status(409).json({ mensaje: 'No tienes créditos suficientes para apostar.' });
+        }
+
+        await guardarRegistro(cuenta);
+        const numero = randomInt(38);
+        let pago = 0;
+        for (const [clave, monto] of porClave) {
+            const zona = MESA_RULETA.get(clave);
+            if (zona.numeros.has(numero)) pago += monto * (zona.pago + 1);
+        }
+
+        const saldo = limitarSaldo(cuenta.creditos - apuesta + pago);
+        const resultado = pago > apuesta ? 'ganar' : pago === apuesta ? 'empatar' : 'perder';
+        const registroPendiente = {
+            _id: new ObjectId(),
+            userId: cuenta._id.toString(),
+            juego: 'Ruleta Americana',
+            resultado,
+            apuesta,
+            saldoFinal: saldo,
+            fecha: new Date()
+        };
+        const cambio = await usuarios.updateOne(
+            { _id: cuenta._id, activo: true, partida: null, registroPendiente: null, creditos: cuenta.creditos },
+            { $set: { creditos: saldo, registroPendiente } }
+        );
+        if (!cambio.matchedCount) {
+            return res.status(409).json({ mensaje: 'El saldo o la partida cambió. Vuelve a intentarlo.' });
+        }
+
+        guardarRegistro({ _id: cuenta._id, registroPendiente })
+            .catch(error => console.error('No se pudo archivar la partida:', error.message));
+        res.json({ creditos: saldo, numero, apuesta, pago, resultado });
+    } catch (error) {
+        next(error);
+    }
+});
+
 app.get('/api/registros', async (req, res, next) => {
     try {
         await guardarRegistro(req.cuenta);

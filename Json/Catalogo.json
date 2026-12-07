@@ -13,11 +13,13 @@
     },
     {
         "id": 2,
-        "nombre": "Ruleta",
+        "nombre": "Ruleta Americana",
         "categoria": "Mesa",
         "nombres": [
+            "Ruleta Americana",
             "Ruleta",
             "Roulette",
+            "American roulette",
             "Ruleta de casino"
         ]
     },
@@ -54,6 +56,17 @@
             "Russian roulette",
             "Revolver",
             "Revólver"
+        ]
+    },
+    {
+        "id": 6,
+        "nombre": "Dados",
+        "categoria": "Mesa",
+        "nombres": [
+            "Dados",
+            "Dice",
+            "Craps",
+            "Par o impar"
         ]
     }
 ]

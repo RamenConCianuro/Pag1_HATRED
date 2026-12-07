@@ -85,7 +85,7 @@
     <div class="container flex-grow-1 py-4 py-md-5">
         <div class="text-center mb-4 mb-md-5" aria-labelledby="titulo-principal">
             <p class="texto-dorado small text-uppercase fw-semibold mb-2">Bienvenido a Esquilax Bet</p>
-            <h1 id="titulo-principal" class="titulo mb-3">La próxima carta cambia la historia</h1>
+            <h1 id="titulo-principal" class="titulo mb-3">La próxima apuesta cambia la historia</h1>
             <p class="texto-suave mb-0">Elige tu juego y establece una apuesta.</p>
         </div>
 
@@ -113,7 +113,15 @@
                                             <span x-text="juego.nombre"></span>
                                             <span class="categoria-juego" x-text="juego.categoria"></span>
                                         </a>
-                                        <div class="resultado-juego" x-show="juego.nombre !== 'Super21' && juego.nombre !== 'Ruleta Rusa'">
+                                        <a href="RuletaAmericana.html" class="resultado-juego" x-show="juego.nombre === 'Ruleta Americana'">
+                                            <span x-text="juego.nombre"></span>
+                                            <span class="categoria-juego" x-text="juego.categoria"></span>
+                                        </a>
+                                        <a href="Dados.html" class="resultado-juego" x-show="juego.nombre === 'Dados'">
+                                            <span x-text="juego.nombre"></span>
+                                            <span class="categoria-juego" x-text="juego.categoria"></span>
+                                        </a>
+                                        <div class="resultado-juego" x-show="juego.nombre !== 'Super21' && juego.nombre !== 'Ruleta Rusa' && juego.nombre !== 'Dados' && juego.nombre !== 'Ruleta Americana'">
                                             <span x-text="juego.nombre"></span>
                                             <span class="categoria-juego" x-text="juego.categoria"></span>
                                         </div>
@@ -130,35 +138,57 @@
             </div>
         </div>
 
-        <div class="row justify-content-center" aria-label="Juegos disponibles">
-            <div class="col-12 col-md-10 col-lg-8">
-                <div class="card tarjeta-juego rounded-4 overflow-hidden mx-auto">
+        <div class="row justify-content-center g-4" aria-label="Juegos disponibles">
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card tarjeta-juego rounded-4 overflow-hidden mx-auto h-100">
                     <a href="BlackJack.html" aria-label="Jugar al blackjack Super 21">
                         <img src="Imagenes/blackjackicon.jpg" class="card-img-top imagen-juego"
-                            alt="Mesa de blackjack" width="580" height="290">
+                            alt="Mesa de blackjack">
                     </a>
-                    <div class="card-body p-4">
+                    <div class="card-body p-4 d-flex flex-column">
                         <p class="texto-dorado small text-uppercase fw-semibold mb-2">Blackjack</p>
                         <h2 class="card-title h3 mb-3">Super 21</h2>
-                        <p class="card-text texto-suave mb-4">Enfréntate al dealer. Acércate a 21 sin pasarte y decide cuándo pedir otra carta o plantarte.</p>
-                        <a href="BlackJack.html" class="btn btn-dorado btn-lg w-100">Jugar ahora</a>
+                        <p class="card-text texto-suave mb-4 flex-grow-1">Enfréntate al dealer. Acércate a 21 sin pasarte y decide cuándo pedir otra carta o plantarte.</p>
+                        <a href="BlackJack.html" class="btn btn-dorado btn-lg w-100 mt-auto">Jugar ahora</a>
                     </div>
                 </div>
             </div>
-            <div class="col-12 col-md-10 col-lg-8 mt-4">
-                <div class="card tarjeta-juego rounded-4 overflow-hidden mx-auto">
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card tarjeta-juego rounded-4 overflow-hidden mx-auto h-100">
                     <a href="Ruleta.html" aria-label="Jugar a la ruleta rusa">
-                        <div class="imagen-juego bg-black d-flex align-items-center justify-content-center gap-4 p-3">
-                            <img src="Imagenes/simbolo_dinero.png" alt="" style="height: 100%;">
-                            <img src="Imagenes/bala.png" alt="" style="height: 100%;">
-                            <img src="Imagenes/calavera.png" alt="" style="height: 100%;">
-                        </div>
+                        <img src="Imagenes/ruleta-rusa.jpg" class="card-img-top imagen-juego" alt="Cilindro de revólver con una bala">
                     </a>
-                    <div class="card-body p-4">
+                    <div class="card-body p-4 d-flex flex-column">
                         <p class="texto-dorado small text-uppercase fw-semibold mb-2">Revólver</p>
                         <h2 class="card-title h3 mb-3">Ruleta Rusa</h2>
-                        <p class="card-text texto-suave mb-4">Coloca la bala, gira el cilindro y dispara. Cada recámara vacía multiplica tu saldo... hasta que sale la bala.</p>
-                        <a href="Ruleta.html" class="btn btn-dorado btn-lg w-100">Jugar ahora</a>
+                        <p class="card-text texto-suave mb-4 flex-grow-1">Coloca la bala, gira el cilindro y dispara. Cada recámara vacía multiplica tu saldo... hasta que sale la bala.</p>
+                        <a href="Ruleta.html" class="btn btn-dorado btn-lg w-100 mt-auto">Jugar ahora</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card tarjeta-juego rounded-4 overflow-hidden mx-auto h-100">
+                    <a href="Dados.html" aria-label="Jugar a los dados">
+                        <img src="Imagenes/dados-mesa.jpg" class="card-img-top imagen-juego" alt="Dados rojos sobre una mesa de casino">
+                    </a>
+                    <div class="card-body p-4 d-flex flex-column">
+                        <p class="texto-dorado small text-uppercase fw-semibold mb-2">Dados</p>
+                        <h2 class="card-title h3 mb-3">Dados</h2>
+                        <p class="card-text texto-suave mb-4 flex-grow-1">Predice el resultado de dos dados: par o impar, suma exacta o dobles. El premio depende de la probabilidad.</p>
+                        <a href="Dados.html" class="btn btn-dorado btn-lg w-100 mt-auto">Jugar ahora</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card tarjeta-juego rounded-4 overflow-hidden mx-auto h-100">
+                    <a href="RuletaAmericana.html" aria-label="Jugar a la ruleta americana">
+                        <img src="Imagenes/ruleta-americana.jpg" class="card-img-top imagen-juego" alt="Rueda de ruleta de casino con la bola en el cero">
+                    </a>
+                    <div class="card-body p-4 d-flex flex-column">
+                        <p class="texto-dorado small text-uppercase fw-semibold mb-2">Ruleta</p>
+                        <h2 class="card-title h3 mb-3">Ruleta Americana</h2>
+                        <p class="card-text texto-suave mb-4 flex-grow-1">Apuesta a números, colores, docenas y más en una rueda de 38 casillas con 0 y 00. Coloca tus fichas y gira.</p>
+                        <a href="RuletaAmericana.html" class="btn btn-dorado btn-lg w-100 mt-auto">Jugar ahora</a>
                     </div>
                 </div>
             </div>
