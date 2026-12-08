@@ -9,7 +9,7 @@ Proyecto universitario de casino con créditos virtuales. Incluye Super 21, Rule
 
 ## Cuenta de evaluación
 
-La cuenta de administrador puede modificar su propio saldo entre 0 y 10.000 créditos cuando no tiene una partida activa. **Credenciales de evaluación para Canvas (entrega privada).** Usuario `Admin`, contraseña `Admin123`. Retira esta línea antes de publicar el README en GitHub.
+La cuenta de administrador puede modificar su propio saldo entre 0 y 10.000 créditos cuando no tiene una partida activa. **Cuenta de evaluación.** Usuario `Admin`, contraseña `Admin123`.
 
 ## Arquitectura
 
