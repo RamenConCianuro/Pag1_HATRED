@@ -4,20 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dados</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
-        crossorigin="anonymous">
-    <link rel="stylesheet" href="Css/Super21.css">
+    <link rel="stylesheet" href="Vendor/bootstrap.min.css">
     <link rel="stylesheet" href="Css/Dados.css">
-    <script src="Js/Partidas.js"></script>
-    <script src="Js/Cuentas.js" defer></script>
+    <script src="Js/Mesa.js"></script>
+    <script src="Js/Partidas.js?v=d7365dee1ea0"></script>
+    <script src="Js/Cuentas.js?v=79191b2a5bd3" defer></script>
 
-    <script>
-        const modoUsuario = localStorage.getItem("token") !== null;
-        if (modoUsuario) document.documentElement.classList.add("modo-usuario");
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="Vendor/alpine.min.js" defer></script>
+    <link rel="stylesheet" href="Css/Casino.css">
 </head>
 <body class="d-flex flex-column">
     <div class="barra" x-data="cuentaInicio()" x-init="cargarCuenta()" @saldo-actualizado.window="actualizarCreditos($event)">
@@ -57,9 +51,9 @@
 
                                 <div class="datos">
                                     <div class="mb-2">Estadísticas</div>
-                                    <div>Partidas: 0</div>
-                                    <div>Victorias: 0</div>
-                                    <div>Derrotas: 0</div>
+                                    <div>Partidas: <span x-text="estadisticas.partidas"></span></div>
+                                    <div>Victorias: <span x-text="estadisticas.victorias"></span></div>
+                                    <div>Derrotas: <span x-text="estadisticas.derrotas"></span></div>
                                 </div>
 
                                 <form class="datos" x-show="cuenta.tipo === 'admin'"
@@ -90,30 +84,9 @@
 
         <div class="row justify-content-center mb-3">
             <div class="col-12 col-lg-10 col-xl-8 d-flex justify-content-end">
-                <div class="reglamento" x-data="{ mostrar: false }" @click.outside="mostrar = false">
-                    <button class="btn btn-outline-dorado" @click="mostrar = !mostrar">Reglamento</button>
-
-                    <div class="reglamento-panel" x-show="mostrar" x-cloak>
-                        <h4 class="text-center mb-3 texto-dorado">Reglamento de Dados</h4>
-
-                        <h5>1. Predicción</h5>
-                        <p>Elige una sola modalidad por lanzamiento: Par / Impar, Suma exacta (2 a 12) o Dobles (1-1 a 6-6).</p>
-
-                        <h5>2. Apuesta</h5>
-                        <p>Apuesta entre 100 y 5.000 créditos, sin superar tu saldo. La apuesta se descuenta al lanzar y no se puede cambiar mientras ruedan los dados.</p>
-
-                        <h5>3. Probabilidad y premio</h5>
-                        <p>Par o impar acierta 18 de 36 combinaciones (50 %); cada suma depende de sus combinaciones (de 1/36 para el 2 y el 12 hasta 6/36 para el 7); cada doble es 1/36 (2,78 %). El premio sale de la probabilidad con una ventaja de la casa del 5 %.</p>
-
-                        <h5>4. Si aciertas</h5>
-                        <p>Recibes tu apuesta original más la ganancia neta, redondeada hacia abajo a créditos enteros. Ambos valores se muestran antes de lanzar.</p>
-
-                        <h5>5. Si fallas</h5>
-                        <p>Pierdes la cantidad apostada. Si tu saldo baja de 100 créditos puedes reiniciarlo para seguir en la demo.</p>
-
-                        <h5>6. Saldo demo</h5>
-                        <p>Los créditos de esta mesa son de demostración y no afectan a los de tu cuenta. El historial muestra los últimos 10 lanzamientos de la sesión.</p>
-                    </div>
+                <div class="herramientas">
+                    <button id="sonido" class="btn btn-outline-dorado" aria-pressed="true">Sonido activo</button>
+                    <button id="guia" class="btn btn-outline-dorado">Cómo jugar</button>
                 </div>
             </div>
         </div>
@@ -122,7 +95,7 @@
             <div class="col-12 col-lg-10 col-xl-8">
                 <div class="mesa rounded-4 p-3 p-sm-4 text-center" aria-live="polite">
                     <div class="d-flex justify-content-end">
-                        <div class="dato saldo-dado">Saldo demo<strong id="balance">10.000</strong></div>
+                        <div class="dato saldo-dado cuenta-solo">Saldo disponible<strong id="balance">—</strong></div>
                     </div>
                     <div class="dice-row">
                         <div class="die-wrap" id="wrap1"><div class="die" id="die1"></div></div>
@@ -142,9 +115,9 @@
                     </div>
                     <div class="options" id="options"></div>
 
-                    <label class="texto-dorado small" for="betInput">Apuesta (100 – 5.000 créditos)</label>
+                    <label class="texto-dorado small" for="betInput"><span class="cuenta-solo">Apuesta (100 – 5.000 créditos)</span><span class="practica-solo">Importe de referencia (100 – 5.000 puntos)</span></label>
                     <div class="bet-row">
-                        <input id="betInput" class="form-control" type="number" min="100" max="5000" step="100" value="100" inputmode="numeric">
+                        <input id="betInput" class="form-control" type="number" min="100" max="5000" step="1" value="100" inputmode="numeric">
                         <div class="chips">
                             <button class="btn btn-outline-dorado" data-chip="100">100</button>
                             <button class="btn btn-outline-dorado" data-chip="500">500</button>
@@ -154,14 +127,13 @@
                     </div>
 
                     <div class="row g-2 info">
-                        <div class="col-6"><div class="dato">Apostado<strong id="iBet">—</strong></div></div>
+                        <div class="col-6 cuenta-solo"><div class="dato">Apostado<strong id="iBet">—</strong></div></div>
                         <div class="col-6"><div class="dato">Probabilidad<strong id="iProb">—</strong></div></div>
                         <div class="col-6"><div class="dato">Ganancia neta<strong id="iGain">—</strong></div></div>
-                        <div class="col-6"><div class="dato">Total si aciertas<strong id="iTotal">—</strong></div></div>
+                        <div class="col-6 cuenta-solo"><div class="dato">Total si aciertas<strong id="iTotal">—</strong></div></div>
                     </div>
                     <p class="error-dado" id="error"></p>
                     <button class="btn btn-dorado btn-lg w-100" id="rollBtn">Lanzar dados</button>
-                    <button class="btn btn-outline-dorado w-100 mt-2" id="resetBtn" hidden>Reiniciar saldo</button>
                 </div>
             </div>
 
@@ -178,6 +150,28 @@
             </div>
         </div>
     </div>
-    <script src="Js/Dados.js"></script>
+    <script src="Js/Dados.js?v=3247a8e3e254"></script>
+<dialog id="manual" aria-labelledby="titulo-guia">
+        <div class="dialog-top"><h2 id="titulo-guia">Cómo jugar</h2><button class="cierre" aria-label="Cerrar guía">×</button></div>
+
+                        <h3>Predicción</h3>
+                        <p>Elige una sola modalidad por lanzamiento: Par / Impar, Suma exacta (2 a 12) o Dobles (1-1 a 6-6).</p>
+
+                        <h3>Apuesta</h3>
+                        <p>Apuesta entre 100 y 5.000 créditos, sin superar tu saldo. La apuesta se descuenta al lanzar y no se puede cambiar mientras ruedan los dados.</p>
+
+                        <h3>Probabilidad y premio</h3>
+                        <p>Par o impar acierta 18 de 36 combinaciones (50 %); cada suma depende de sus combinaciones (de 1/36 para el 2 y el 12 hasta 6/36 para el 7); cada doble es 1/36 (2,78 %). El premio sale de la probabilidad con una ventaja de la casa del 5 %.</p>
+
+                        <h3>Si aciertas</h3>
+                        <p>Recibes tu apuesta original más la ganancia neta, redondeada hacia abajo a créditos enteros. Ambos valores se muestran antes de lanzar.</p>
+
+                        <h3>Si fallas</h3>
+                        <p>Pierdes la cantidad apostada. En práctica el resultado se expresa en puntos.</p>
+
+                        <h3>Modo de práctica</h3>
+                        <p>Sin sesión puedes hacer lanzamientos ilimitados. El importe elegido sirve para calcular la ganancia. El historial muestra los últimos 10 lanzamientos de la sesión.</p>
+                    <button class="cierre">Volver al juego</button>
+    </dialog>
 </body>
 </html>

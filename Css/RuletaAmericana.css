@@ -1,4 +1,3 @@
-/* Ruleta americana: usa las variables y clases de Super21.css */
 .solo-usuario { display: none; }
 .modo-usuario .solo-usuario { display: block; }
 
@@ -15,7 +14,12 @@
 .resultado-msg.win { color: #8fe3a5; }
 .resultado-msg.lose { color: #ef5558; }
 
-#rueda { display: block; width: 100%; max-width: 460px; height: auto; margin: 0 auto; }
+/* La pista exterior queda quieta; el rotor y la bola son capas independientes. */
+.ruleta-escena { position: relative; width: 100%; max-width: 460px; aspect-ratio: 1; margin: 0 auto; isolation: isolate; }
+#rueda, #rotor-ruleta { display: block; width: 100%; height: 100%; }
+#rotor-ruleta, #orbita-bola { position: absolute; inset: 0; transform-origin: 50% 50%; pointer-events: none; will-change: transform; }
+#orbita-bola { visibility: hidden; }
+#bola-ruleta { position: absolute; left: 50%; top: 5.87%; width: 3.45%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 32% 28%, white 0%, #f9f9f9 28%, #c7c7cc 70%, #85858b 100%); box-shadow: 1px 2px 4px #000b; }
 .resultado { min-height: 90px; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; }
 .numero-grande {
     flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;

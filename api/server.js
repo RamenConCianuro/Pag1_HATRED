@@ -5,7 +5,10 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { randomInt } = require('node:crypto');
 
+const jardin = require('../Js/JardinLunar/reglas');
+
 const app = express();
+app.set("trust proxy", "loopback");
 const leerJSON = express.json({ limit: '20kb' });
 
 const PORT = process.env.PORT || 3000;
@@ -13,14 +16,16 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017';
 const JWT_SECRET = process.env.JWT_SECRET;
 const LIMITE = 10000;
 
-if (!JWT_SECRET) {
+if (!JWT_SECRET || JWT_SECRET === "reemplazar_por_una_clave_secreta_larga_en_el_servidor") {
     console.error('Falta JWT_SECRET en el archivo .env');
     process.exit(1);
 }
 
 const cliente = new MongoClient(MONGODB_URI);
 let usuarios;
-let registros;
+let registros, revocados, intentosLogin;
+const { createHash, randomUUID } = require('node:crypto');
+const huella = texto => createHash('sha256').update(texto).digest('hex');
 
 async function requireJWT(req, res, next) {
     const cabecera = req.get('authorization') || '';
@@ -46,6 +51,9 @@ async function requireJWT(req, res, next) {
     }
 
     try {
+        req.sesionHash = huella(token);
+        req.sesionExpira = new Date(datos.exp * 1000);
+        if (await revocados.findOne({ _id: req.sesionHash })) return res.status(401).json({ mensaje: 'Sesión cerrada.' });
         req.cuenta = await usuarios.findOne(
             { _id: new ObjectId(datos.sub), activo: true },
             { projection: { claveHash: 0 } }
@@ -53,6 +61,9 @@ async function requireJWT(req, res, next) {
 
         if (!req.cuenta) {
             return res.status(401).json({ mensaje: 'La cuenta ya no está activa.' });
+        }
+        for (const partida of [req.cuenta.partida, req.cuenta.ultimaPartida]) {
+            if (['Jardín Lunar','Fortuna Dorada'].includes(partida?.juego)) partida.juego = 'Gabinete de Ámbar';
         }
         next();
     } catch (error) {
@@ -65,6 +76,7 @@ function perfil(cuenta) {
         id: cuenta._id.toString(),
         usuario: cuenta.usuario,
         creditos: cuenta.creditos,
+        revisionMesa: cuenta.revisionMesa ?? 0,
         tipo: cuenta.tipo || 'jugador'
     };
 }
@@ -112,7 +124,10 @@ function puntos(mano) {
 function jugarBlackjack(partida, accion) {
     if (accion === 'pedir') {
         partida.jugador.push(partida.mazo.pop());
-        if (puntos(partida.jugador) > 21) return 'perder';
+        if (puntos(partida.jugador) > 21) {
+            partida.mostrarDealer = true;
+            return 'perder';
+        }
         return null;
     }
 
@@ -150,6 +165,9 @@ function estadoPartida(partida, resultado = null) {
         resultado
     };
 
+    if (partida.juego === 'Gabinete de Ámbar') {
+        return { ...estado, ...jardin.vistaJardin(partida) };
+    }
     if (partida.juego === 'Super 21') {
         estado.jugador = partida.jugador;
         estado.puntosJugador = puntos(partida.jugador);
@@ -202,6 +220,7 @@ app.post('/api/registro', leerJSON, async (req, res, next) => {
             usuarioNormalizado,
             claveHash,
             creditos: 1000,
+            revisionMesa: 0,
             tipo: 'jugador',
             activo: true,
             creadoEn: new Date()
@@ -223,13 +242,35 @@ app.post('/api/login', leerJSON, async (req, res, next) => {
             return res.status(400).json({ mensaje: 'Completa usuario y contraseña.' });
         }
 
+        const ventana = 15 * 60 * 1000;
+        const bloque = Math.floor(Date.now() / ventana);
+        const origen = huella(req.ip || req.socket.remoteAddress);
+        const llave = huella(usuario + ':' + origen) + ':' + bloque;
+        async function contar(id) {
+            return intentosLogin.findOneAndUpdate({ _id:id }, {
+                $inc:{cantidad:1}, $setOnInsert:{expira:new Date((bloque+1)*ventana)}
+            }, {upsert:true,returnDocument:'after',includeResultMetadata:false});
+        }
+        const globalOrigen = await contar("trafico:" + origen + ':' + bloque);
+        const claveFallos = "fallos:" + origen + ":" + bloque;
+        const fallos = await intentosLogin.findOne({_id:claveFallos});
+        const intentos = globalOrigen.cantidad <= 1200 && (fallos?.cantidad || 0) < 120
+            ? await contar(llave) : null;
+        if (!intentos || intentos.cantidad > 5) {
+            res.set('Retry-After',String(Math.max(1,Math.ceil((globalOrigen.expira-Date.now())/1000))));
+            return res.status(429).json({mensaje:'Demasiados intentos. Reintenta en ' + res.get('Retry-After') + ' segundos.'});
+        }
         const cuenta = await usuarios.findOne({ usuarioNormalizado: usuario, activo: true });
         if (!cuenta || !(await bcrypt.compare(clave, cuenta.claveHash))) {
+            await contar(claveFallos);
+            await new Promise(fin => setTimeout(fin, 100 * 2 ** (intentos.cantidad - 1)));
             return res.status(401).json({ mensaje: 'Usuario o contraseña incorrectos.' });
         }
 
+        const limpio = await intentosLogin.deleteOne({_id:llave, cantidad:intentos.cantidad});
+        if (!limpio.deletedCount) await intentosLogin.updateOne({_id:llave, cantidad:{$gt:0}}, {$inc:{cantidad:-1}});
         const token = jwt.sign({ sub: cuenta._id.toString() }, JWT_SECRET, {
-            algorithm: 'HS256',
+            algorithm: 'HS256', jwtid: randomUUID(),
             issuer: 'esquilax-bet-api',
             audience: 'esquilax-bet-web',
             expiresIn: '2h'
@@ -249,6 +290,13 @@ app.post('/api/login', leerJSON, async (req, res, next) => {
 
 app.use('/api', requireJWT, leerJSON);
 
+app.post('/api/logout', async (req,res,next) => {
+    try {
+        await revocados.updateOne({ _id:req.sesionHash }, { $set:{expira:req.sesionExpira} }, { upsert:true });
+        res.json({mensaje:'Sesión cerrada.'});
+    } catch (error) { next(error); }
+});
+
 app.get('/api/perfil', (req, res) => {
     res.json(perfil(req.cuenta));
 });
@@ -265,15 +313,16 @@ app.put('/api/perfil/creditos', async (req, res, next) => {
         }
 
         const saldo = limitarSaldo(creditos);
-        const cambio = await usuarios.updateOne(
+        const cambio = await usuarios.findOneAndUpdate(
             { _id: req.cuenta._id, activo: true, tipo: 'admin', partida: null },
-            { $set: { creditos: saldo } }
+            { $set: { creditos: saldo }, $inc: { revisionMesa: 1 } },
+            { returnDocument: "after", projection: { creditos: 1, revisionMesa: 1 } }
         );
 
-        if (!cambio.matchedCount) {
+        if (!cambio) {
             return res.status(409).json({ mensaje: 'Termina tu partida antes de cambiar el saldo.' });
         }
-        res.json({ mensaje: 'Saldo actualizado.', creditos: saldo });
+        res.json({ mensaje: 'Saldo actualizado.', creditos: cambio.creditos, revisionMesa: cambio.revisionMesa });
     } catch (error) {
         next(error);
     }
@@ -283,27 +332,35 @@ app.get('/api/partidas/actual', (req, res) => {
     const partida = req.cuenta.partida;
     res.json({
         creditos: req.cuenta.creditos,
-        partida: partida ? estadoPartida(partida) : null
+        revisionMesa: req.cuenta.revisionMesa ?? 0,
+        partida: partida ? estadoPartida(partida) : null,
+        ultimaPartida: req.cuenta.ultimaPartida || null
     });
 });
 
 app.post('/api/partidas', async (req, res, next) => {
     try {
         const cuenta = req.cuenta;
-        const juego = req.body?.juego;
-        if (juego !== 'Super 21' && juego !== 'Ruleta Rusa') {
+        const juego = ['Jardín Lunar','Fortuna Dorada'].includes(req.body?.juego) ? 'Gabinete de Ámbar' : req.body?.juego;
+        if (juego !== 'Super 21' && juego !== 'Ruleta Rusa' && juego !== 'Gabinete de Ámbar') {
             return res.status(400).json({ mensaje: 'Elige un juego válido.' });
         }
         if (cuenta.partida) {
             if (cuenta.partida.juego !== juego) {
                 return res.status(409).json({ mensaje: 'Tienes una partida pendiente de ' + cuenta.partida.juego + '.' });
             }
-            return res.json({ creditos: cuenta.creditos, partida: estadoPartida(cuenta.partida) });
+            return res.json({ creditos: cuenta.creditos, revisionMesa: cuenta.revisionMesa ?? 0, partida: estadoPartida(cuenta.partida) });
         }
 
         await guardarRegistro(cuenta);
         const partida = { id: new ObjectId().toString(), juego, turno: 0 };
-        if (juego === 'Super 21') {
+        if (juego === 'Gabinete de Ámbar') {
+            const lineas = req.body?.lineas;
+            if (!Number.isInteger(lineas) || lineas < 1 || lineas > 9) {
+                return res.status(400).json({ mensaje: 'Elige entre 1 y 9 líneas.' });
+            }
+            Object.assign(partida, jardin.crearJardin(lineas));
+        } else if (juego === 'Super 21') {
             partida.apuesta = req.body?.apuesta;
             if (!Number.isInteger(partida.apuesta) || partida.apuesta < 1 || partida.apuesta > LIMITE) {
                 return res.status(400).json({ mensaje: 'Ingresa una apuesta válida.' });
@@ -325,13 +382,13 @@ app.post('/api/partidas', async (req, res, next) => {
 
         const saldo = limitarSaldo(cuenta.creditos - partida.apuesta);
         const cambio = await usuarios.updateOne(
-            { _id: cuenta._id, activo: true, partida: null, registroPendiente: null, creditos: cuenta.creditos },
-            { $set: { partida, creditos: saldo } }
+            { _id: cuenta._id, activo: true, partida: null, registroPendiente: null, creditos: cuenta.creditos, revisionMesa: cuenta.revisionMesa ?? null },
+            { $set: { partida, creditos: saldo }, $inc: { revisionMesa: 1 } }
         );
         if (!cambio.matchedCount) {
             return res.status(409).json({ mensaje: 'El saldo o la partida cambió. Vuelve a intentarlo.' });
         }
-        res.status(201).json({ creditos: saldo, partida: estadoPartida(partida) });
+        res.status(201).json({ creditos: saldo, revisionMesa: (cuenta.revisionMesa ?? 0) + 1, partida: estadoPartida(partida) });
     } catch (error) {
         next(error);
     }
@@ -347,20 +404,26 @@ app.post('/api/partidas/accion', async (req, res, next) => {
         }
 
         if (cuenta.ultimaPartida?.id === id) {
-            return res.json({ creditos: cuenta.creditos, partida: cuenta.ultimaPartida });
+            return res.json({ creditos: cuenta.creditos, revisionMesa: cuenta.revisionMesa ?? 0, partida: cuenta.ultimaPartida });
         }
         if (!partida || partida.id !== id) {
             return res.status(409).json({ mensaje: 'No tienes esa partida activa.' });
         }
         if (turno < partida.turno) {
-            return res.json({ creditos: cuenta.creditos, partida: estadoPartida(partida) });
+            return res.json({ creditos: cuenta.creditos, revisionMesa: cuenta.revisionMesa ?? 0, partida: estadoPartida(partida) });
         }
         if (turno !== partida.turno) {
             return res.status(409).json({ mensaje: 'El turno cambió. Vuelve a cargar la partida.' });
         }
 
         let resultado;
-        if (partida.juego === 'Super 21') {
+        if (partida.juego === 'Gabinete de Ámbar') {
+            try {
+                resultado = jardin.avanzarJardin(partida, accion, req.body.indice, randomInt);
+            } catch (error) {
+                return res.status(400).json({ mensaje: error.message });
+            }
+        } else if (partida.juego === 'Super 21') {
             if (accion !== 'pedir' && accion !== 'plantar') {
                 return res.status(400).json({ mensaje: 'Solo puedes pedir o plantar.' });
             }
@@ -379,7 +442,9 @@ app.post('/api/partidas/accion', async (req, res, next) => {
         let saldo = cuenta.creditos;
         if (resultado) {
             let pago = 0;
-            if (partida.juego === 'Ruleta Rusa') {
+            if (partida.juego === 'Gabinete de Ámbar') {
+                pago = partida.pendiente;
+            } else if (partida.juego === 'Ruleta Rusa') {
                 pago = estado.saldoProvisional;
             } else if (resultado === 'ganar') {
                 pago = partida.apuesta * 1.5;
@@ -405,8 +470,8 @@ app.post('/api/partidas/accion', async (req, res, next) => {
         }
 
         const cambio = await usuarios.updateOne(
-            { _id: cuenta._id, activo: true, 'partida.id': id, 'partida.turno': turno },
-            { $set: cambios }
+            { _id: cuenta._id, activo: true, 'partida.id': id, 'partida.turno': turno, revisionMesa: cuenta.revisionMesa ?? null },
+            { $set: cambios, $inc: { revisionMesa: 1 } }
         );
         if (!cambio.matchedCount) {
             return res.status(409).json({ mensaje: 'El turno ya cambió. Inténtalo otra vez para actualizarlo.' });
@@ -416,7 +481,7 @@ app.post('/api/partidas/accion', async (req, res, next) => {
             guardarRegistro({ _id: cuenta._id, registroPendiente: cambios.registroPendiente })
                 .catch(error => console.error('No se pudo archivar la partida:', error.message));
         }
-        res.json({ creditos: saldo, partida: estado });
+        res.json({ creditos: saldo, revisionMesa: (cuenta.revisionMesa ?? 0) + 1, partida: estado });
     } catch (error) {
         next(error);
     }
@@ -461,29 +526,62 @@ function normalizarClave(clave) {
     return numeros.every(Number.isInteger) ? 'x:' + numeros.sort((a, b) => a - b).join('-') : null;
 }
 
-app.post('/api/ruleta-americana/giro', async (req, res, next) => {
+app.get('/api/operaciones/:id', async (req,res,next) => {
+    try {
+        const id = req.params.id;
+        if (!/^[a-f0-9]{32}$/.test(id)) return res.status(400).json({mensaje:'Identificador inválido.'});
+        const pendiente = req.cuenta.registroPendiente;
+        const registro = pendiente?.operacion === id ? pendiente :
+            await registros.findOne({userId:req.cuenta._id.toString(),operacion:id});
+        if (!registro) return res.set('Cache-Control','no-store').json({liquidada:false});
+        const { creditos, revisionMesa, ...resultado } = registro.respuesta;
+        res.set('Cache-Control','no-store').json({liquidada:true,juego:registro.juego,
+            respuesta:{...resultado,creditosAlLiquidar:creditos}});
+    } catch (error) { next(error); }
+});
+
+async function verificarOperacion(req,res,next) {
+    try {
+        const clave = req.body?.operacion;
+        if (typeof clave !== 'string' || !/^[a-f0-9]{32}$/.test(clave)) return res.status(400).json({sinCargo:true,mensaje:'Identificador de apuesta inválido.'});
+        const firma = huella(req.path + JSON.stringify(req.body));
+        const cuenta = req.cuenta;
+        const pendiente = cuenta.registroPendiente;
+        const previa = pendiente?.operacion === clave ? pendiente :
+            await registros.findOne({userId:cuenta._id.toString(), operacion:clave});
+        if (previa) {
+            if (previa.firma !== firma) return res.status(409).json({codigo:'operacion_distinta',mensaje:'El identificador ya corresponde a otra apuesta.'});
+            return res.json({...previa.respuesta, creditos:cuenta.creditos, revisionMesa:cuenta.revisionMesa ?? 0});
+        }
+        cuenta.operacion = clave;
+        cuenta.firma = firma;
+        next();
+    } catch (error) { next(error); }
+}
+
+app.post('/api/ruleta-americana/giro', verificarOperacion, async (req, res, next) => {
     try {
         const cuenta = req.cuenta;
         if (cuenta.partida) {
-            return res.status(409).json({ mensaje: 'Tienes una partida pendiente de ' + cuenta.partida.juego + '.' });
+            return res.status(409).json({ sinCargo:true, mensaje: 'Tienes una partida pendiente de ' + cuenta.partida.juego + '.' });
         }
 
         const lista = req.body?.apuestas;
         if (!Array.isArray(lista) || lista.length === 0 || lista.length > 200) {
-            return res.status(400).json({ mensaje: 'Coloca al menos una ficha en el tablero.' });
+            return res.status(400).json({ sinCargo:true, mensaje: 'Coloca al menos una ficha en el tablero.' });
         }
         const porClave = new Map();
         let apuesta = 0;
         for (const item of lista) {
             const clave = normalizarClave(item?.clave);
             if (!MESA_RULETA.has(clave) || !Number.isInteger(item.monto) || item.monto < 1 || item.monto > LIMITE) {
-                return res.status(400).json({ mensaje: 'La apuesta enviada es inválida.' });
+                return res.status(400).json({ sinCargo:true, mensaje: 'La apuesta enviada es inválida.' });
             }
             porClave.set(clave, (porClave.get(clave) || 0) + item.monto);
             apuesta += item.monto;
         }
         if (apuesta > cuenta.creditos) {
-            return res.status(409).json({ mensaje: 'No tienes créditos suficientes para apostar.' });
+            return res.status(409).json({ sinCargo:true, mensaje: 'No tienes créditos suficientes para apostar.' });
         }
 
         await guardarRegistro(cuenta);
@@ -494,28 +592,59 @@ app.post('/api/ruleta-americana/giro', async (req, res, next) => {
             if (zona.numeros.has(numero)) pago += monto * (zona.pago + 1);
         }
 
-        const saldo = limitarSaldo(cuenta.creditos - apuesta + pago);
-        const resultado = pago > apuesta ? 'ganar' : pago === apuesta ? 'empatar' : 'perder';
-        const registroPendiente = {
-            _id: new ObjectId(),
-            userId: cuenta._id.toString(),
-            juego: 'Ruleta Americana',
-            resultado,
-            apuesta,
-            saldoFinal: saldo,
-            fecha: new Date()
-        };
-        const cambio = await usuarios.updateOne(
-            { _id: cuenta._id, activo: true, partida: null, registroPendiente: null, creditos: cuenta.creditos },
-            { $set: { creditos: saldo, registroPendiente } }
-        );
-        if (!cambio.matchedCount) {
-            return res.status(409).json({ mensaje: 'El saldo o la partida cambió. Vuelve a intentarlo.' });
-        }
+        await liquidarMesa(cuenta, res, 'Ruleta Americana', apuesta, pago, { numero });
+    } catch (error) {
+        next(error);
+    }
+});
 
-        guardarRegistro({ _id: cuenta._id, registroPendiente })
-            .catch(error => console.error('No se pudo archivar la partida:', error.message));
-        res.json({ creditos: saldo, numero, apuesta, pago, resultado });
+async function liquidarMesa(cuenta, res, juego, apuesta, pago, detalle) {
+    const saldo = limitarSaldo(cuenta.creditos - apuesta + pago);
+    const resultado = pago > apuesta ? 'ganar' : pago === apuesta ? 'empatar' : 'perder';
+    const respuesta = { creditos: saldo, revisionMesa: (cuenta.revisionMesa ?? 0) + 1, apuesta, pago, pagoAcreditado: limitarSaldo(saldo - cuenta.creditos + apuesta), resultado, ...detalle };
+    const registroPendiente = {
+        operacion:cuenta.operacion, firma:cuenta.firma, respuesta,
+        _id: new ObjectId(),
+        userId: cuenta._id.toString(),
+        juego,
+        resultado,
+        apuesta,
+        saldoFinal: saldo,
+        fecha: new Date()
+    };
+    const cambio = await usuarios.updateOne(
+        { _id: cuenta._id, activo: true, revisionMesa: cuenta.revisionMesa ?? null, partida: null, registroPendiente: null, creditos: cuenta.creditos },
+        { $inc:{revisionMesa:1}, $set: { creditos: saldo, registroPendiente } }
+    );
+    if (!cambio.matchedCount) {
+        return res.status(409).json({ mensaje: 'El saldo o la partida cambió. Vuelve a intentarlo.' });
+    }
+
+    guardarRegistro({ _id: cuenta._id, registroPendiente })
+        .catch(error => console.error('No se pudo archivar la partida:', error.message));
+    res.json(respuesta);
+}
+
+app.post('/api/dados/lanzar', verificarOperacion, async (req, res, next) => {
+    try {
+        const cuenta = req.cuenta;
+        const { modo, prediccion, apuesta } = req.body || {};
+        let favorables;
+        if (modo === 'parity' && ['par', 'impar'].includes(prediccion)) favorables = 18;
+        if (modo === 'sum' && Number.isInteger(prediccion) && prediccion >= 2 && prediccion <= 12)
+            favorables = 6 - Math.abs(7 - prediccion);
+        if (modo === 'double' && Number.isInteger(prediccion) && prediccion >= 1 && prediccion <= 6) favorables = 1;
+        if (!favorables || !Number.isInteger(apuesta) || apuesta < 100 || apuesta > 5000)
+            return res.status(400).json({ sinCargo:true, mensaje: 'Comprueba la predicción y el importe de la apuesta.' });
+        if (cuenta.partida) return res.status(409).json({ sinCargo:true, mensaje: 'Termina tu partida de ' + cuenta.partida.juego + '.' });
+        if (apuesta > cuenta.creditos) return res.status(409).json({ sinCargo:true, mensaje: 'Saldo insuficiente.' });
+        await guardarRegistro(cuenta);
+        const dados = [randomInt(1, 7), randomInt(1, 7)];
+        const suma = dados[0] + dados[1];
+        const acierto = modo === 'parity' ? (suma % 2 === 0) === (prediccion === 'par')
+            : modo === 'sum' ? suma === prediccion : dados.every(dado => dado === prediccion);
+        const pago = acierto ? Math.floor(apuesta * 342 / (10 * favorables)) : 0;
+        await liquidarMesa(cuenta, res, 'Dados', apuesta, pago, { dados });
     } catch (error) {
         next(error);
     }
@@ -543,7 +672,7 @@ app.post('/api/registros', async (req, res, next) => {
         if (!registro) {
             return res.status(404).json({ mensaje: 'Partida registrada no encontrada.' });
         }
-        res.json({ mensaje: 'Partida registrada.', creditos: req.cuenta.creditos, registro });
+        res.json({ mensaje: 'Partida registrada.', creditos: req.cuenta.creditos, revisionMesa: req.cuenta.revisionMesa ?? 0, registro });
     } catch (error) {
         next(error);
     }
@@ -575,10 +704,10 @@ app.use('/api', (req, res) => {
 
 app.use((error, req, res, next) => {
     if (error.type === 'entity.parse.failed') {
-        return res.status(400).json({ mensaje: 'Los datos enviados no son JSON válido.' });
+        return res.status(400).json({ sinCargo:true, mensaje: 'Los datos enviados no son JSON válido.' });
     }
     if (error.type === 'entity.too.large') {
-        return res.status(413).json({ mensaje: 'Los datos enviados son demasiado grandes.' });
+        return res.status(413).json({ sinCargo:true, mensaje: 'Los datos enviados son demasiado grandes.' });
     }
     console.error(error.message);
     res.status(500).json({ mensaje: 'No se pudo completar la solicitud.' });
@@ -590,6 +719,11 @@ async function iniciarServidor() {
     usuarios = db.collection('usuarios');
     registros = db.collection('registros');
 
+    revocados = db.collection('sesionesRevocadas');
+    intentosLogin = db.collection('intentosLogin');
+    await revocados.createIndex({expira:1},{expireAfterSeconds:0});
+    await intentosLogin.createIndex({expira:1},{expireAfterSeconds:0});
+    await registros.createIndex({userId:1,operacion:1},{unique:true,partialFilterExpression:{operacion:{$type:'string'}}});
     await usuarios.createIndex({ usuarioNormalizado: 1 }, { unique: true });
     await registros.createIndex({ userId: 1, fecha: -1 });
 

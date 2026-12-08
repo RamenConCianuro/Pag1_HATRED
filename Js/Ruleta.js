@@ -1,325 +1,249 @@
-const RECAMARAS = 6;
-const PASO = 360 / RECAMARAS;
-const MAX_SEGUROS = RECAMARAS - 1;
+(() => {
+    const id = nombre => document.getElementById(nombre);
+    const cuenta = Boolean(localStorage.getItem("token"));
+    const mesa = id("mesa-ruleta"), capa = id("capa"), mira = id("mira");
+    const botones = [...document.querySelectorAll(".acciones-ruleta button")];
+    const huecos = [...document.querySelectorAll(".recamara")];
+    const pausa = ms => new Promise(fin => setTimeout(fin, ms));
+    let fase = "cargando", ocupado = false, saldo = 0, partida = null;
+    let seguros = 0, destino = 0, angulo = 0, frame = 0, pulso = null;
+    let sincronizacionPendiente = false;
 
-const conCuenta = Boolean(localStorage.getItem("token"));
-let saldo = 0;
-let saldoListo = false;
-let juego = null;
-
-const mesa = document.getElementById("mesa-ruleta");
-const capa = document.getElementById("capa");
-const mira = document.getElementById("mira");
-const simbolo = document.getElementById("simbolo");
-const mensaje = document.getElementById("mensaje");
-const recamaras = document.querySelectorAll(".recamara");
-
-function mostrarMensaje(texto) {
-    mensaje.innerText = texto;
-}
-
-function azar(n) {
-    return crypto.getRandomValues(new Uint32Array(1))[0] % n;
-}
-
-function actualizarSaldo(nuevoSaldo) {
-    saldo = nuevoSaldo;
-    document.getElementById("saldo").innerText = saldo;
-}
-
-class RuletaRusa {
-    #fase;
-    #angulo;
-    #recamaraBala;
-    #posBala;
-    #seguros;
-    #mult;
-    #partida;
-    #frame;
-    #ultimo;
-    #ocupado;
-
-    constructor() {
-        this.reiniciar();
+    function mostrar(f, texto) {
+        fase = f;
+        mesa.dataset.fase = f;
+        id("mensaje").textContent = texto;
+        controles();
     }
-
-    get fase() { return this.#fase; }
-
-    #setFase(fase) {
-        this.#fase = fase;
-        mesa.dataset.fase = fase;
-    }
-
-    #bloquear(valor) {
-        this.#ocupado = valor;
-        document.getElementById("detener").disabled = valor;
-        document.getElementById("disparar").disabled = valor;
-        document.getElementById("desistir").disabled = valor;
-    }
-
-    #sinTransicion(elemento, valor) {
-        elemento.style.transition = "none";
-        elemento.style.transform = valor;
-        elemento.offsetHeight;
-        elemento.style.transition = "";
-    }
-
-    #actualizarPanel() {
-        document.getElementById("multiplicador").innerText = "x" + this.#mult;
-        const terminado = this.#fase === "fin" || this.#seguros >= MAX_SEGUROS;
-        document.getElementById("siguiente").innerText = terminado ? "-" : "x" + (1 + 0.5 * (this.#seguros + 1));
-    }
-
-    reiniciar() {
-        cancelAnimationFrame(this.#frame);
-        this.#angulo = 0;
-        this.#seguros = 0;
-        this.#mult = 1;
-        this.#recamaraBala = null;
-        this.#posBala = null;
-        this.#partida = null;
-        this.#bloquear(false);
-        capa.style.transform = "rotate(0deg)";
-        this.#sinTransicion(mira, "rotate(0deg)");
-        recamaras.forEach(r => r.classList.remove("con-bala"));
-        simbolo.classList.remove("visible");
-        this.#setFase("colocar");
-        this.#actualizarPanel();
-        if (conCuenta && !(saldoListo && saldo > 0)) {
-            mostrarMensaje(saldoListo ? "No tienes créditos para jugar." : "No se pudo cargar tu cuenta.");
-        } else {
-            mostrarMensaje(!conCuenta
-                ? "Modo invitado: juegas sin créditos. Elige la recámara donde irá la bala."
-                : "Elige la recámara donde irá la bala.");
+    function controles() {
+        const elegir = fase === "colocar" && !ocupado && (!cuenta || saldo > 0);
+        id("seleccion").hidden = !elegir;
+        huecos.forEach(b => b.disabled = !elegir);
+        const visibles = {disparos:["disparar","desistir"],
+            fin:["reiniciar"], error:["reiniciar"]};
+        for (const b of botones) {
+            b.hidden = !(visibles[fase] || []).includes(b.id);
+            b.disabled = ocupado || b.hidden || fase === "frenando";
         }
+        id("reiniciar").textContent = fase === "error" ? "Reintentar" : "Jugar de nuevo";
+        mesa.setAttribute("aria-busy", String(ocupado));
+        id("saldo").textContent = saldo;
+        id("multiplicador").textContent = "×" + (mesa.dataset.perdida === "si" ? 0 : 1 + seguros / 2);
+        id("siguiente").textContent = fase === "fin" ? "—" : "×" + (1 + (seguros + 1) / 2);
+        id("ganancia-prueba").textContent = mesa.dataset.perdida === "si" ? 0 : seguros / 2;
     }
-
-    async colocar(pos) {
-        if (this.#fase !== "colocar" || this.#ocupado) return;
-        if (conCuenta && !saldoListo) return;
-        this.#bloquear(true);
-        try {
-            if (conCuenta) {
-                const estado = await solicitarPartida("/api/partidas", { juego: "Ruleta Rusa" });
-                this.#partida = estado.partida;
-                informarSaldo(estado.creditos);
-                actualizarSaldo(this.#partida.saldoProvisional);
-                if (this.#partida.fase !== "girando") {
-                    this.retomar(estado);
-                    return;
+    function pose(grados) {
+        angulo = grados;
+        capa.style.transform = 'rotate(' + grados + 'deg)';
+    }
+    function limpiar() {
+        cancelAnimationFrame(frame);
+        pulso?.cancel();
+        pulso = null;
+        seguros = 0; partida = null;
+        pose(0);
+        mesa.dataset.perdida = "";
+        mira.hidden = true;
+        mira.style.transform = "rotate(0deg)";
+        id("simbolo").hidden = id("bala").hidden = true;
+    }
+    async function iniciarGiro() {
+        id("bala").hidden = true;
+        mira.hidden = true;
+        // El resultado de práctica no depende del ángulo visible del cilindro.
+        if (!cuenta) destino = azar6();
+        const final = azar6() * 60;
+        const inicio = angulo;
+        const distancia = 2160 + ((final - inicio) % 360 + 360) % 360;
+        const duracion = 2800;
+        const comienzoFreno = .45;
+        const t0 = performance.now();
+        let pasoAnterior = -1, ultimoSonido = -Infinity;
+        mostrar("girando", "El cilindro está girando…");
+        await new Promise(fin => {
+            function avanzar(t) {
+                const p = Math.min(1, Math.max(0, (t - t0) / duracion));
+                const q = Math.max(0, (p - comienzoFreno) / (1 - comienzoFreno));
+                const avance = (p - (1 - comienzoFreno) * q * q / 2) / ((1 + comienzoFreno) / 2);
+                const grados = inicio + distancia * avance;
+                if (p >= comienzoFreno && fase === "girando") {
+                    mostrar("frenando", "El cilindro se está deteniendo.");
                 }
+                pose(grados % 360);
+                const paso = Math.floor(grados / 60);
+                if (paso !== pasoAnterior && t - ultimoSonido >= 55) {
+                    Mesa.tocar("cilindro");
+                    ultimoSonido = t;
+                    pasoAnterior = paso;
+                }
+                if (p < 1) frame = requestAnimationFrame(avanzar);
+                else { pose(final); fin(); }
             }
-
-            this.#recamaraBala = pos;
-            recamaras[pos].classList.add("con-bala");
-            this.#setFase("colocando");
-            mostrarMensaje("Bala colocada. Se oculta y el cilindro empieza a girar...");
-            setTimeout(() => this.#girar(), 900);
-        } catch (error) {
-            mostrarMensaje(error.message);
-        } finally {
-            this.#bloquear(false);
-        }
-    }
-
-    retomar(estado) {
-        this.#partida = estado.partida;
-        this.#seguros = this.#partida.seguros;
-        this.#mult = 1 + 0.5 * this.#seguros;
-        actualizarSaldo(this.#partida.saldoProvisional);
-        this.#actualizarPanel();
-        if (this.#partida.fase === "girando") {
-            this.#girar();
-        } else {
-            this.#setFase("disparos");
-            mira.style.transform = `rotate(${this.#seguros * PASO}deg)`;
-            mostrarMensaje("Ronda retomada. ¿Disparas o desistes?");
-        }
-    }
-
-    #girar() {
-        this.#setFase("girando");
-        mostrarMensaje("¡El cilindro gira! Presiona Detener cuando quieras.");
-        this.#ultimo = performance.now();
-        const vuelta = (t) => {
-            this.#angulo = (this.#angulo + Math.max(0, t - this.#ultimo) * 1.4) % 360;
-            this.#ultimo = t;
-            capa.style.transform = `rotate(${this.#angulo}deg)`;
-            this.#frame = requestAnimationFrame(vuelta);
-        };
-        this.#frame = requestAnimationFrame(vuelta);
-    }
-
-    detener() {
-        if (this.#fase !== "girando" || this.#ocupado) return;
-        if (conCuenta) {
-            this.turno("detener");
+            frame = requestAnimationFrame(avanzar);
+        });
+        if (cuenta && await turno("detener")) {
+            mesa.dataset.perdida = partida.resultado === "perder" ? "si" : "";
+            mostrar("fin", "Ronda cerrada. Saldo actual: " + saldo + " créditos.");
             return;
         }
-        const giro = azar(RECAMARAS);
-        this.#posBala = (this.#recamaraBala + giro) % RECAMARAS;
-        this.#frenar(giro);
+        Mesa.tocar("parada");
+        apuntar();
+        mostrar("disparos", "Elige Disparar o Desistir.");
     }
-
-    #frenar(giro) {
-        cancelAnimationFrame(this.#frame);
-        this.#angulo = giro * PASO;
-        capa.style.transform = `rotate(${this.#angulo}deg)`;
-        this.#setFase("disparos");
-        mesa.classList.add("freno");
-        setTimeout(() => mesa.classList.remove("freno"), 250);
-        mostrarMensaje("El cilindro se detuvo. ¿Disparas o desistes?");
+    function azar6() {
+        const valor = new Uint32Array(1);
+        do { crypto.getRandomValues(valor); } while (valor[0] >= 4294967292);
+        return valor[0] % 6;
     }
-
-    disparar() {
-        if (this.#fase !== "disparos" || this.#ocupado) return;
-        if (conCuenta) {
-            this.turno("disparar");
-        } else if (this.#seguros === this.#posBala) {
-            this.#perder();
-        } else {
-            this.#seguros++;
-            this.#recamaraVacia();
-        }
+    function apuntar() {
+        mira.hidden = false;
+        mira.style.transform = "rotate(" + seguros * 60 + "deg)";
     }
-
-    desistir() {
-        if (this.#fase !== "disparos" || this.#ocupado) return;
-        if (conCuenta) {
-            this.turno("desistir");
-        } else {
-            this.reiniciar();
-            mostrarMensaje("Desististe. Coloca la bala para otra ronda.");
-        }
-    }
-
-    async turno(accion) {
-        this.#bloquear(true);
-        try {
-            const estado = await solicitarPartida("/api/partidas/accion", {
-                id: this.#partida.id,
-                turno: this.#partida.turno,
-                accion
-            });
-            const anterior = this.#seguros;
-            this.#partida = estado.partida;
-            this.#seguros = this.#partida.seguros;
-
-            if (this.#partida.resultado) {
-                informarSaldo(estado.creditos, true);
-                actualizarSaldo(estado.creditos);
-
-                if (this.#partida.resultado === "perder") {
-                    this.#mostrarBala(this.#seguros);
-                    this.#perder();
-                } else if (this.#seguros === MAX_SEGUROS) {
-                    this.#recamaraVacia();
-                } else {
-                    this.reiniciar();
-                    mostrarMensaje(`Desististe y conservas ${saldo} créditos. Coloca la bala para otra ronda.`);
+    async function cargar() {
+        limpiar();
+        mostrar("cargando", "Preparando la mesa…");
+        if (cuenta) {
+            const estado = await consultarEstadoMesa();
+            saldo = estado.creditos;
+            if (estado.partida) {
+                if (estado.partida.juego !== "Ruleta Rusa") {
+                    mostrar("error", "Termina tu partida de " + estado.partida.juego + ".");
+                    return;
                 }
+                partida = estado.partida;
+                seguros = partida.seguros;
+                saldo = partida.saldoProvisional;
+                if (partida.fase === "girando") await iniciarGiro();
+                else { apuntar(); mostrar("disparos", "Ronda retomada. Puedes disparar o desistir."); }
                 return;
             }
-
-            if (this.#fase === "girando" && this.#partida.fase === "disparos") {
-                this.#frenar(azar(RECAMARAS));
-            }
-            actualizarSaldo(this.#partida.saldoProvisional);
-            if (anterior !== this.#seguros) {
-                this.#recamaraVacia();
+        }
+        mostrar("colocar", cuenta && saldo <= 0 ? "Saldo insuficiente para iniciar una ronda." : "Elige una de las seis recámaras.");
+    }
+    async function colocar(pos) {
+        if (cuenta) {
+            const estado = await solicitarPartida("/api/partidas", {juego:"Ruleta Rusa"});
+            confirmarEstadoOperacion(estado);
+            partida = estado.partida;
+            if (partida.fase !== "girando") { await cargar(); return; }
+            saldo = partida.saldoProvisional;
+        }
+        id("bala").className = "r" + pos;
+        id("bala").hidden = false;
+        Mesa.tocar("carga");
+        mostrar("colocando", "Bala colocada en la recámara " + (pos+1) + ".");
+        await pausa(1050);
+        await iniciarGiro();
+    }
+    async function turno(accion) {
+        const estado = await solicitarPartida("/api/partidas/accion", {id:partida.id,turno:partida.turno,accion});
+        confirmarEstadoOperacion(estado);
+        partida = estado.partida;
+        saldo = partida.resultado ? estado.creditos : partida.saldoProvisional;
+        seguros = partida.seguros;
+        return partida.resultado;
+    }
+    function simbolo(archivo, fijo) {
+        const img = id("simbolo");
+        pulso?.cancel();
+        img.src = "Imagenes/" + archivo;
+        img.hidden = false;
+        pulso = img.animate([{opacity:0},{opacity:1,offset:.28},{opacity:1,offset:.78},{opacity:fijo?1:0}],
+            {duration:1350,easing:"ease-in-out"});
+        pulso.onfinish = () => { img.hidden = !fijo; };
+    }
+    async function decidir(accion) {
+        let resultado;
+        if (cuenta) resultado = await turno(accion);
+        else if (accion === "desistir") resultado = seguros ? "ganar" : "empatar";
+        else if (seguros === destino) resultado = "perder";
+        else if (++seguros === 5) resultado = "ganar";
+        if (accion === "disparar") {
+            Mesa.tocar(resultado === "perder" ? "parada" : "paso");
+            simbolo(resultado === "perder" ? "calavera.png" : "simbolo_dinero.png", !!resultado);
+            apuntar();
+        }
+        if (!resultado) { mostrar("disparos", "Recámara vacía. Puedes continuar o desistir."); return; }
+        if (resultado === "perder" && accion === "disparar") {
+            // La bala solo se revela al cerrar una ronda perdida.
+            const recamara = (seguros - Math.round(angulo / 60) + 6) % 6;
+            id("bala").className = "r" + recamara;
+            id("bala").hidden = false;
+        }
+        mesa.dataset.perdida = resultado === "perder" ? "si" : "";
+        const ganancia = resultado === "perder" ? 0 : seguros/2;
+        mostrar("fin", (resultado === "perder" ? "Salió la bala. " : "Ronda cerrada. ") +
+            (cuenta ? "Saldo final: " + saldo + " créditos." : "Ganancia de práctica: " + ganancia + " puntos."));
+    }
+    async function ejecutar(accion) {
+        if (ocupado) return;
+        ocupado = true;
+        controles();
+        try { await accion(); }
+        catch (e) {
+            cancelAnimationFrame(frame);
+            mostrar("error", e.message + " Pulsa Reintentar para recuperar la mesa.");
+            if (cuenta) sincronizacionPendiente = true;
+        } finally {
+            ocupado = false; controles();
+            if (sincronizacionPendiente) { sincronizacionPendiente = false; refrescarSaldoMesa(); }
+        }
+    }
+    huecos.forEach(b => b.onclick = () => ejecutar(() => colocar(Number(b.dataset.pos))));
+    id("disparar").onclick = () => ejecutar(() => decidir("disparar"));
+    id("desistir").onclick = () => ejecutar(() => decidir("desistir"));
+    id("reiniciar").onclick = () => ejecutar(cargar);
+    window.addEventListener("saldo-actualizado", e => {
+        if (cuenta && fase === "colocar" && !ocupado) {
+            saldo = e.detail.creditos;
+            mostrar("colocar", saldo > 0 ? "Elige una de las seis recámaras." : "Saldo insuficiente para iniciar una ronda.");
+        }
+    });
+    window.addEventListener("mesa-actualizada", e => {
+        if (!cuenta) return;
+        if (ocupado) { sincronizacionPendiente = true; return; }
+        const estado = e.detail;
+        const propia = estado.partida?.juego === "Ruleta Rusa" ? estado.partida : null;
+        if (propia) {
+            if (mismaPartida(partida, propia) && fase === "disparos") return;
+            // Consultar el estado no dispara ni detiene el tambor de otra pestaña.
+            if (partida?.id !== propia.id) limpiar();
+            partida = propia;
+            seguros = partida.seguros;
+            saldo = partida.saldoProvisional;
+            id("bala").hidden = true;
+            if (partida.fase === "girando") {
+                mostrar("error", "Ronda iniciada. Pulsa Reintentar para retomar el giro.");
             } else {
-                this.#bloquear(false);
+                apuntar();
+                mostrar("disparos", "Ronda sincronizada. Puedes disparar o desistir.");
             }
-        } catch (error) {
-            mostrarMensaje(error.message);
-            this.#bloquear(false);
+            return;
         }
-    }
-
-    #recamaraVacia() {
-        this.#bloquear(true);
-        this.#mult = 1 + 0.5 * this.#seguros;
-        this.#actualizarPanel();
-        mostrarMensaje(conCuenta
-            ? `¡Recámara vacía! Puedes conservar ${saldo} créditos (x${this.#mult}).`
-            : `¡Recámara vacía! Multiplicador x${this.#mult}.`);
-
-        this.#mostrarSimbolo("Imagenes/simbolo_dinero.png", 900, () => {
-            if (this.#seguros === MAX_SEGUROS) {
-                if (conCuenta) this.#mostrarBala(MAX_SEGUROS);
-                this.#setFase("fin");
-                this.#actualizarPanel();
-                mostrarMensaje(`¡Sobreviviste a las ${MAX_SEGUROS} recámaras vacías! La ronda termina.`);
-            } else {
-                mira.style.transform = `rotate(${this.#seguros * PASO}deg)`;
+        if (partida && !partida.resultado) {
+            const ultima = estado.ultimaPartida;
+            const terminada = ultima?.id === partida.id && ultima.resultado;
+            limpiar();
+            saldo = estado.creditos;
+            if (terminada) {
+                partida = ultima;
+                seguros = ultima.seguros;
+                mesa.dataset.perdida = ultima.resultado === "perder" ? "si" : "";
+                mostrar("fin", "Ronda cerrada en otra pestaña. Saldo actual: " + saldo + " créditos.");
             }
-            this.#bloquear(false);
-        });
-    }
-
-    #mostrarBala(posicion) {
-        const recamara = this.#recamaraBala ?? 0;
-        recamaras[recamara].classList.add("con-bala");
-        const giro = (posicion - recamara + RECAMARAS) % RECAMARAS;
-        capa.style.transform = `rotate(${giro * PASO}deg)`;
-        mira.style.transform = `rotate(${Math.min(posicion, MAX_SEGUROS - 1) * PASO}deg)`;
-    }
-
-    #perder() {
-        this.#mult = 0;
-        this.#mostrarSimbolo("Imagenes/calavera.png", 0);
-        this.#setFase("fin");
-        this.#actualizarPanel();
-        this.#bloquear(false);
-        mostrarMensaje("¡Bang! La bala estaba en esa recámara. Multiplicador x0: perdiste todo.");
-    }
-
-    #mostrarSimbolo(ruta, ms, despues) {
-        simbolo.src = ruta;
-        simbolo.classList.remove("visible");
-        simbolo.offsetHeight;
-        simbolo.classList.add("visible");
-        if (ms > 0) {
-            setTimeout(() => {
-                simbolo.classList.remove("visible");
-                if (despues) despues();
-            }, ms);
         }
-    }
-}
-
-recamaras.forEach(r => r.addEventListener("click", () => { if (juego) juego.colocar(Number(r.dataset.pos)); }));
-document.getElementById("detener").addEventListener("click", () => { if (juego) juego.detener(); });
-document.getElementById("disparar").addEventListener("click", () => { if (juego) juego.disparar(); });
-document.getElementById("desistir").addEventListener("click", () => { if (juego) juego.desistir(); });
-document.getElementById("reiniciar").addEventListener("click", () => { if (juego) juego.reiniciar(); });
-
-window.addEventListener("saldo-actualizado", evento => {
-    if (conCuenta && juego && (juego.fase === "colocar" || juego.fase === "fin")) {
-        actualizarSaldo(evento.detail.creditos);
-    }
-});
-
-async function cargarRonda() {
-    if (!conCuenta) {
-        juego = new RuletaRusa();
-        return;
-    }
-
-    mostrarMensaje("Cargando cuenta...");
-    try {
-        const estado = await solicitarPartida("/api/partidas/actual");
-        saldoListo = true;
-        actualizarSaldo(estado.creditos);
-        juego = new RuletaRusa();
-        if (estado.partida?.juego === "Ruleta Rusa") {
-            juego.retomar(estado);
-        } else if (estado.partida) {
-            mostrarMensaje("Termina la partida de Super 21 antes de comenzar otra.");
+        if (estado.partida) {
+            saldo = estado.creditos;
+            mostrar("error", "Termina tu partida de " + estado.partida.juego + ".");
+        } else if (fase !== "fin") {
+            saldo = estado.creditos;
+            mostrar("colocar", saldo > 0 ? "Elige una de las seis recámaras." : "Saldo insuficiente para iniciar una ronda.");
+        } else {
+            saldo = estado.creditos;
+            controles();
         }
-    } catch (error) {
-        mostrarMensaje(error.message);
-    }
-}
-
-cargarRonda();
+    });
+    window.addEventListener("pagehide", () => cancelAnimationFrame(frame));
+    window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+    ejecutar(cargar);
+})();

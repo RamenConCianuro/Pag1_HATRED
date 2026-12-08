@@ -4,20 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ruleta Americana</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
-        crossorigin="anonymous">
-    <link rel="stylesheet" href="Css/Super21.css">
-    <link rel="stylesheet" href="Css/RuletaAmericana.css">
-    <script src="Js/Partidas.js"></script>
-    <script src="Js/Cuentas.js" defer></script>
+    <link rel="stylesheet" href="Vendor/bootstrap.min.css">
+    <link rel="stylesheet" href="Css/RuletaAmericana.css?v=20261207-4">
+    <script src="Js/Mesa.js"></script>
+    <script src="Js/Partidas.js?v=d7365dee1ea0"></script>
+    <script src="Js/Cuentas.js?v=79191b2a5bd3" defer></script>
 
-    <script>
-        const modoUsuario = localStorage.getItem("token") !== null;
-        if (modoUsuario) document.documentElement.classList.add("modo-usuario");
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="Vendor/alpine.min.js" defer></script>
+    <link rel="stylesheet" href="Css/Casino.css">
 </head>
 <body class="d-flex flex-column">
     <div class="barra" x-data="cuentaInicio()" x-init="cargarCuenta()" @saldo-actualizado.window="actualizarCreditos($event)">
@@ -57,9 +51,9 @@
 
                                 <div class="datos">
                                     <div class="mb-2">Estadísticas</div>
-                                    <div>Partidas: 0</div>
-                                    <div>Victorias: 0</div>
-                                    <div>Derrotas: 0</div>
+                                    <div>Partidas: <span x-text="estadisticas.partidas"></span></div>
+                                    <div>Victorias: <span x-text="estadisticas.victorias"></span></div>
+                                    <div>Derrotas: <span x-text="estadisticas.derrotas"></span></div>
                                 </div>
 
                                 <form class="datos" x-show="cuenta.tipo === 'admin'"
@@ -89,23 +83,9 @@
 
         <div class="row justify-content-center mb-3">
             <div class="col-12 col-xl-10 d-flex justify-content-end">
-                <div class="reglamento" x-data="{ mostrar: false }" @click.outside="mostrar = false">
-                    <button class="btn btn-outline-dorado" @click="mostrar = !mostrar">Reglamento</button>
-                    <div class="reglamento-panel" x-show="mostrar" x-cloak>
-                        <h4 class="text-center mb-3 texto-dorado">Reglamento de Ruleta Americana</h4>
-                        <h5>1. La mesa</h5>
-                        <p>La rueda tiene 38 casillas: del 1 al 36 (rojas y negras), el 0 y el 00 (verdes). Todas tienen la misma probabilidad de salir.</p>
-                        <h5>2. Apostar</h5>
-                        <p>Elige una ficha y pulsa una zona del tablero. Puedes poner varias fichas en distintas zonas. Clic derecho (o Quitar última) retira fichas antes de girar.</p>
-                        <h5>3. Tipos de apuesta y pagos</h5>
-                        <p>Número 35 a 1. División (2 números) 17 a 1. Calle (3) 11 a 1. Cuadro (4) 8 a 1. Seisena (6) 5 a 1. Docenas y columnas 2 a 1. Rojo/negro, par/impar y 1-18/19-36 pagan 1 a 1. Además del premio recuperas la ficha ganadora.</p>
-                        <h5>4. El 0 y el 00</h5>
-                        <p>Son resultados especiales: no cuentan como rojo, negro, par, impar, alto ni bajo, ni pertenecen a docenas o columnas. Solo ganan quienes apostaron a ellos.</p>
-                        <h5>5. Girar</h5>
-                        <p>Con el giro en curso no se pueden cambiar las fichas. El resultado aparece cuando la bola se detiene.</p>
-                        <h5>6. Saldo</h5>
-                        <p>Con cuenta, apuestas créditos y el resultado lo calcula el servidor; el saldo máximo es de 10000. En modo invitado juegas con puntos demo, sin créditos ni historial en tu cuenta.</p>
-                    </div>
+                <div class="herramientas">
+                    <button id="sonido" class="btn btn-outline-dorado" aria-pressed="true">Sonido activo</button>
+                    <button id="guia" class="btn btn-outline-dorado">Cómo jugar</button>
                 </div>
             </div>
         </div>
@@ -113,7 +93,11 @@
         <div class="row justify-content-center g-4">
             <div class="col-12 col-lg-6 col-xl-5">
                 <div class="mesa rounded-4 p-3 p-sm-4 text-center h-100">
-                    <canvas id="rueda" width="460" height="460" role="img" aria-label="Ruleta americana"></canvas>
+                    <div class="ruleta-escena" role="img" aria-label="Ruleta americana">
+                        <canvas id="rueda" width="460" height="460" aria-hidden="true"></canvas>
+                        <canvas id="rotor-ruleta" width="460" height="460" aria-hidden="true"></canvas>
+                        <div id="orbita-bola" aria-hidden="true"><div id="bola-ruleta"></div></div>
+                    </div>
                     <div class="resultado" id="resultado" aria-live="polite">
                         <div class="texto-suave">Coloca tus fichas y pulsa Girar.</div>
                     </div>
@@ -123,7 +107,7 @@
             <div class="col-12 col-lg-6 col-xl-5">
                 <div class="mesa rounded-4 p-3 p-sm-4 h-100">
                     <div class="row g-2 text-center mb-3">
-                        <div class="col-4"><div class="dato"><span id="etiqueta-saldo">Créditos</span><strong id="saldo">0</strong></div></div>
+                        <div class="col-4 cuenta-solo"><div class="dato"><span id="etiqueta-saldo">Créditos</span><strong id="saldo">0</strong></div></div>
                         <div class="col-4"><div class="dato">Apostado<strong id="apostado">0</strong></div></div>
                         <div class="col-4"><div class="dato">Último premio<strong id="premio">—</strong></div></div>
                     </div>
@@ -136,7 +120,6 @@
                         <button id="limpiar" class="btn btn-outline-dorado flex-fill" disabled>Limpiar</button>
                         <button id="repetir" class="btn btn-outline-dorado flex-fill" disabled>Repetir</button>
                     </div>
-                    <button id="reiniciar" class="btn btn-outline-dorado w-100 mt-2" hidden>Reiniciar saldo demo</button>
                 </div>
             </div>
 
@@ -160,6 +143,22 @@
             </div>
         </div>
     </div>
-    <script src="Js/RuletaAmericana.js"></script>
+    <script src="Js/RuletaAmericana.js?v=b51bdfdad646"></script>
+<dialog id="manual" aria-labelledby="titulo-guia">
+        <div class="dialog-top"><h2 id="titulo-guia">Cómo jugar</h2><button class="cierre" aria-label="Cerrar guía">×</button></div>
+                        <h3>La mesa</h3>
+                        <p>La rueda tiene 38 casillas: del 1 al 36 (rojas y negras), el 0 y el 00 (verdes). Todas tienen la misma probabilidad de salir.</p>
+                        <h3>Apostar</h3>
+                        <p>Elige una ficha y pulsa una zona del tablero. Puedes poner varias fichas en distintas zonas. Clic derecho (o Quitar última) retira fichas antes de girar.</p>
+                        <h3>Tipos de apuesta y pagos</h3>
+                        <p>Número 35 a 1. División (2 números) 17 a 1. Calle (3) 11 a 1. Cuadro (4) 8 a 1. Seisena (6) 5 a 1. Docenas y columnas 2 a 1. Rojo/negro, par/impar y 1-18/19-36 pagan 1 a 1. Además del premio recuperas la ficha ganadora.</p>
+                        <h3>El 0 y el 00</h3>
+                        <p>Son resultados especiales: no cuentan como rojo, negro, par, impar, alto ni bajo, ni pertenecen a docenas o columnas. Solo ganan quienes apostaron a ellos.</p>
+                        <h3>Girar</h3>
+                        <p>Con el giro en curso no se pueden cambiar las fichas. El resultado aparece cuando la bola se detiene.</p>
+                        <h3>Saldo</h3>
+                        <p>Con cuenta, apuestas créditos y el resultado lo calcula el servidor; el saldo máximo es de 10000. En modo invitado puedes colocar fichas de práctica ilimitadas, sin créditos ni historial en tu cuenta.</p>
+                    <button class="cierre">Volver al juego</button>
+    </dialog>
 </body>
 </html>

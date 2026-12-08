@@ -2,7 +2,7 @@
 (function () {
     const TAU = Math.PI * 2;
     const conCuenta = Boolean(localStorage.getItem("token"));
-    const SALDO_DEMO = 1000;
+
     const FICHAS = [10, 50, 100, 500, 1000];
     const MINIMA = FICHAS[0];
 
@@ -120,8 +120,8 @@
     }
     function colocar(clave, monto = S.ficha) {
         if (S.girando || S.bloqueada) return;
-        if (S.saldo < monto) { mensaje("Saldo insuficiente para esa ficha."); return; }
-        S.saldo -= monto;
+        if (conCuenta && S.saldo - total() < monto) { mensaje("Saldo insuficiente para esa ficha."); return; }
+        
         S.apuestas.push({ clave, monto });
         mensaje("");
         dibujarPantalla();
@@ -129,7 +129,7 @@
     function quitar(clave) {
         if (S.girando) return;
         for (let i = S.apuestas.length - 1; i >= 0; i--) {
-            if (S.apuestas[i].clave === clave) { S.saldo += S.apuestas[i].monto; S.apuestas.splice(i, 1); break; }
+            if (S.apuestas[i].clave === clave) {  S.apuestas.splice(i, 1); break; }
         }
         dibujarPantalla();
     }
@@ -146,14 +146,13 @@
             d.style.top = centros[k].y + "px";
             tablero.appendChild(d);
         }
-        $("saldo").textContent = fmt(S.saldo);
+        $("saldo").textContent = fmt(Math.max(0,S.saldo - (S.girando || S.bloqueada ? 0 : total())));
         $("apostado").textContent = fmt(total());
         const ocupado = S.girando || S.bloqueada, vacio = !S.apuestas.length;
         $("girar").disabled = ocupado || vacio;
         $("quitar").disabled = ocupado || vacio;
         $("limpiar").disabled = ocupado || vacio;
         $("repetir").disabled = ocupado || !S.ultima.length;
-        $("reiniciar").hidden = conCuenta || S.girando || !(S.saldo < MINIMA && vacio);
         document.querySelectorAll(".boton-ficha").forEach(b => {
             b.disabled = ocupado;
             b.classList.toggle("sel", Number(b.dataset.v) === S.ficha);
@@ -170,78 +169,118 @@
         b.onclick = () => { S.ficha = v; dibujarPantalla(); };
         $("fichas").appendChild(b);
     });
-    $("quitar").onclick = () => { if (!S.girando && S.apuestas.length) { S.saldo += S.apuestas.pop().monto; dibujarPantalla(); } };
-    $("limpiar").onclick = () => { if (!S.girando) { S.saldo += total(); S.apuestas = []; mensaje(""); dibujarPantalla(); } };
+    $("quitar").onclick = () => { if (!S.girando && S.apuestas.length) { const ficha = S.apuestas.pop();  dibujarPantalla(); } };
+    $("limpiar").onclick = () => { if (!S.girando) {  S.apuestas = []; mensaje(""); dibujarPantalla(); } };
     $("repetir").onclick = () => {
         if (S.girando || S.bloqueada) return;
         const necesario = S.ultima.reduce((a, p) => a + p.monto, 0);
-        if (necesario > S.saldo) { mensaje("No alcanza el saldo para repetir la apuesta anterior."); return; }
+        if (conCuenta && necesario > S.saldo - total()) { mensaje("No alcanza el saldo para repetir la apuesta anterior."); return; }
         S.ultima.forEach(p => colocar(p.clave, p.monto));
     };
-    $("reiniciar").onclick = () => { S.saldo = SALDO_DEMO; $("premio").textContent = "—"; mensaje("Saldo demo reiniciado."); dibujarPantalla(); };
     $("girar").onclick = girar;
 
     /* ---------- Rueda ---------- */
-    const cv = $("rueda"), ctx = cv.getContext("2d"), C = 230, SL = TAU / 38, R_PISTA = 203, R_CASILLA = 172;
+    const cv = $("rueda"), ctx = cv.getContext("2d"), C = 230, SL = TAU / 38;
+    const rotor = $("rotor-ruleta"), rc = rotor.getContext("2d");
+    const orbita = $("orbita-bola"), esfera = $("bola-ruleta");
+    const R_PISTA = 203, R_CASILLA = 172;
     const SERIF = '"Georgia","Times New Roman",serif';
-    function dibujar(W, bola) {
-        ctx.clearRect(0, 0, 460, 460);
+
+    // Dibujamos las dos piezas una sola vez. El navegador mueve la textura
+    // completa del rotor, sin tener que redibujar los 38 números por cuadro.
+    function prepararRueda() {
         let g = ctx.createRadialGradient(C, C, 150, C, C, 226);
         g.addColorStop(0, "#5b3519"); g.addColorStop(1, "#2a160a");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, 226, 0, TAU); ctx.fill();
         ctx.strokeStyle = "#d5ad53"; ctx.lineWidth = 3; ctx.stroke();
         g = ctx.createRadialGradient(C, C, 186, C, C, 218);
-        g.addColorStop(0, "#0b0b0d"); g.addColorStop(0.5, "#2b2b31"); g.addColorStop(1, "#111");
+        g.addColorStop(0, "#0b0b0d"); g.addColorStop(.5, "#35353d"); g.addColorStop(1, "#111");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, 216, 0, TAU); ctx.fill();
+        ctx.strokeStyle = "#a98946"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(C, C, 192, 0, TAU); ctx.stroke();
+        // Los pequeños topes dorados pertenecen a la pista fija.
+        for (let i = 0; i < 8; i++) {
+            ctx.save(); ctx.translate(C, C); ctx.rotate(i * TAU / 8);
+            ctx.fillStyle = "#bca16c"; ctx.beginPath();
+            ctx.moveTo(0, -193); ctx.lineTo(5, -198); ctx.lineTo(0, -203); ctx.lineTo(-5, -198);
+            ctx.closePath(); ctx.fill(); ctx.restore();
+        }
 
-        ctx.save(); ctx.translate(C, C); ctx.rotate(W);
+        rc.save(); rc.translate(C, C);
         ORDEN.forEach((n, i) => {
             const a0 = i * SL - Math.PI / 2 - SL / 2, a1 = a0 + SL;
-            ctx.beginPath(); ctx.arc(0, 0, 188, a0, a1); ctx.arc(0, 0, 118, a1, a0, true); ctx.closePath();
-            ctx.fillStyle = { g: "#0f7a4a", r: "#b3202a", b: "#16161b" }[claseDe(n)]; ctx.fill();
-            ctx.strokeStyle = "#e8c779"; ctx.lineWidth = 1.5; ctx.stroke();
-            ctx.save(); ctx.rotate(i * SL); ctx.translate(0, -150);
-            ctx.fillStyle = "#fff"; ctx.font = "700 16px " + SERIF; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(etiqueta(n), 0, 0); ctx.restore();
+            rc.beginPath(); rc.arc(0, 0, 188, a0, a1); rc.arc(0, 0, 118, a1, a0, true); rc.closePath();
+            rc.fillStyle = { g: "#0f7a4a", r: "#b3202a", b: "#16161b" }[claseDe(n)]; rc.fill();
+            rc.strokeStyle = "#e8c779"; rc.lineWidth = 1.5; rc.stroke();
+            rc.save(); rc.rotate(i * SL); rc.translate(0, -150);
+            rc.fillStyle = "#fff"; rc.font = "700 16px " + SERIF; rc.textAlign = "center"; rc.textBaseline = "middle";
+            rc.fillText(etiqueta(n), 0, 0); rc.restore();
         });
-        g = ctx.createRadialGradient(0, 0, 10, 0, 0, 118);
-        g.addColorStop(0, "#e8c779"); g.addColorStop(0.35, "#7a5326"); g.addColorStop(1, "#3d2411");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 116, 0, TAU); ctx.fill();
-        ctx.strokeStyle = "#e8c779"; ctx.lineWidth = 5;
-        for (let k = 0; k < 4; k++) {
-            ctx.save(); ctx.rotate(k * Math.PI / 2);
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -96); ctx.stroke();
-            ctx.fillStyle = "#e8c779"; ctx.beginPath(); ctx.arc(0, -96, 7, 0, TAU); ctx.fill(); ctx.restore();
+        g = rc.createRadialGradient(0, 0, 10, 0, 0, 118);
+        g.addColorStop(0, "#e8c779"); g.addColorStop(.35, "#7a5326"); g.addColorStop(1, "#3d2411");
+        rc.fillStyle = g; rc.beginPath(); rc.arc(0, 0, 118, 0, TAU); rc.fill();
+        // Un brazo más largo y claro evita que la simetría oculte el giro rápido.
+        for (let k = 0; k < 3; k++) {
+            rc.save(); rc.rotate(k * TAU / 3);
+            const largo = k === 0 ? 103 : 77;
+            rc.strokeStyle = k === 0 ? "#fff0b0" : "#c89b4e";
+            rc.lineWidth = k === 0 ? 11 : 7; rc.lineCap = "round";
+            rc.beginPath(); rc.moveTo(0, 0); rc.lineTo(0, -largo); rc.stroke();
+            rc.fillStyle = rc.strokeStyle; rc.beginPath(); rc.arc(0, -largo, k === 0 ? 12 : 8, 0, TAU); rc.fill();
+            rc.restore();
         }
-        ctx.fillStyle = "#d5ad53"; ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fill();
-        ctx.restore();
+        rc.fillStyle = "#d5ad53"; rc.beginPath(); rc.arc(0, 0, 14, 0, TAU); rc.fill();
+        rc.restore();
+    }
 
+    function dibujar(W, bola) {
+        rotor.style.transform = `rotate(${W % TAU}rad)`;
+        orbita.style.visibility = bola ? "visible" : "hidden";
         if (bola) {
-            const x = C + bola.r * Math.cos(bola.a), y = C + bola.r * Math.sin(bola.a);
-            ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.arc(x + 2, y + 3, 7, 0, TAU); ctx.fill();
-            g = ctx.createRadialGradient(x - 2, y - 2, 1, x, y, 8);
-            g.addColorStop(0, "#fff"); g.addColorStop(1, "#bcbcc4");
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill();
+            orbita.style.transform = `rotate(${(bola.a + Math.PI / 2) % TAU}rad)`;
+            esfera.style.top = (50 - 100 * bola.r / 460) + "%";
         }
     }
 
-    // La bola termina exactamente en el centro de la casilla del número recibido
+    // Velocidad constante al principio, después frenado continuo hasta cero.
+    function avance(p, inicioFreno) {
+        const q = Math.max(0, (p - inicioFreno) / (1 - inicioFreno));
+        return (p - (1 - inicioFreno) * q * q / 2) / ((1 + inicioFreno) / 2);
+    }
+
     function animar(indice, alTerminar) {
-        const W0 = S.angulo, Aw = TAU * (3 + Math.random() * 1.5), Wfin = W0 + Aw, B0 = Math.random() * TAU;
+        // Giro completo cuando el jugador pulsa Girar. No se sustituye por
+        // el antiguo modo automático de apenas 0,2 vueltas.
+        const T = 3000;
+        const W0 = S.angulo, Aw = TAU * (7.5 + Math.random() * .5) * T / 9300;
+        const Wfin = W0 + Aw, B0 = Math.random() * TAU;
         const Bfin = Wfin + indice * SL - Math.PI / 2;
-        const Ab = (((B0 - Bfin) % TAU) + TAU) % TAU + TAU * 7, T = 8500, t0 = performance.now();
-        (function cuadro(ahora) {
-            const p = Math.min(1, (ahora - t0) / T);
-            const W = W0 + Aw * (1 - Math.pow(1 - p, 3)), B = B0 - Ab * (1 - Math.pow(1 - p, 2.6));
+        // Conserva la velocidad anterior y ajusta las vueltas para caer en el número correcto.
+        const resto = ((B0 - Bfin) % TAU + TAU) % TAU;
+        const vueltas = Math.round((10.5 * T / 9300) - resto / TAU);
+        const Ab = resto + TAU * vueltas;
+        const t0 = performance.now();
+        let pasoAnterior = null, ultimoSonido = -Infinity;
+
+        function cuadro(ahora) {
+            const p = Math.min(1, Math.max(0, (ahora - t0) / T));
+            const W = W0 + Aw * avance(p, .45);
+            const B = B0 - Ab * avance(p, .38);
             let r = R_PISTA;
-            if (p > 0.62) {
-                const q = (p - 0.62) / 0.38;
-                r = R_PISTA - (R_PISTA - R_CASILLA) * (q * q * (3 - 2 * q)) + Math.sin(q * 3 * Math.PI) * 5 * (1 - q);
+            if (p > .68) {
+                const q = (p - .68) / .32;
+                r = R_PISTA - (R_PISTA - R_CASILLA) * (q * q * (3 - 2 * q))
+                    + Math.sin(q * 7 * Math.PI) * 7 * (1 - q);
+            }
+            const paso = Math.floor((B - W) / SL);
+            if (paso !== pasoAnterior && ahora - ultimoSonido >= 65) {
+                Mesa.tocar("bola"); ultimoSonido = ahora; pasoAnterior = paso;
             }
             dibujar(W, { a: B, r });
             if (p < 1) requestAnimationFrame(cuadro);
-            else { S.angulo = W; alTerminar(); }
-        })(t0);
+            else { S.angulo = Wfin % TAU; alTerminar(); }
+        }
+        requestAnimationFrame(cuadro);
     }
 
     /* ---------- Giro ---------- */
@@ -256,15 +295,19 @@
         let numero, servidor = null;
         try {
             if (conCuenta) {
-                servidor = await solicitarPartida("/api/ruleta-americana/giro", {
-                    apuestas: S.apuestas.map(p => ({ clave: p.clave, monto: p.monto }))
+                await operarRuleta({
+                    apuestas: Object.entries(S.apuestas.reduce((sumas, ficha) => {
+                        sumas[ficha.clave] = (sumas[ficha.clave] || 0) + ficha.monto;
+                        return sumas;
+                    }, {})).map(([clave, monto]) => ({ clave, monto }))
                 });
-                numero = servidor.numero;
+                return;
             } else {
                 numero = ORDEN[azar38()];
             }
         } catch (error) {
             S.girando = false;
+
             $("resultado").innerHTML = '<div class="texto-suave">Coloca tus fichas y pulsa Girar.</div>';
             mensaje(error.message);
             dibujarPantalla();
@@ -273,15 +316,15 @@
         animar(ORDEN.indexOf(numero), () => terminar(numero, servidor));
     }
 
-    function terminar(n, servidor) {
+    function terminar(n, servidor, operacion) {
+        if (operacion && Array.from($("historial").rows).some(f => f.dataset.operacion === operacion)) return;
         const apostado = servidor ? servidor.apuesta : total();
         let premio = 0;
         if (servidor) {
-            premio = servidor.pago;
-            S.saldo = servidor.creditos;
+            premio = servidor.pagoAcreditado;
         } else {
             S.apuestas.forEach(p => { if (zonas[p.clave].numeros.includes(n)) premio += p.monto * (zonas[p.clave].pago + 1); });
-            S.saldo += premio;
+
         }
         S.ultima = S.apuestas.slice();
         S.apuestas = [];
@@ -296,59 +339,71 @@
             <li><b>Columna:</b> ${cero ? "ninguna" : nombres[n % 3 === 1 ? 0 : n % 3 === 2 ? 1 : 2]}</li></ul>`;
 
         const neto = premio - apostado;
-        $("premio").textContent = premio > 0 ? "+" + fmt(premio) : "0";
+        $("premio").textContent = fmt(conCuenta ? premio : Math.max(0, neto));
         if (neto > 0) mensaje(`¡Ganaste ${fmt(neto)} créditos!`, "win");
         else if (premio > 0) mensaje(`Recuperaste ${fmt(premio)} de ${fmt(apostado)} apostados`, "lose");
         else mensaje(`Perdiste ${fmt(apostado)} créditos`, "lose");
-        if (S.saldo < MINIMA) {
-            mensaje(conCuenta ? "Te quedaste sin créditos." : "Te quedaste sin puntos demo.", "lose");
-        }
+        if (!conCuenta) mensaje("Ganancia de práctica: " + fmt(Math.max(0, neto)) + " puntos.", neto > 0 ? "win" : "");
+        if (servidor && premio < servidor.pago) mensaje("Premio acreditado: " + fmt(premio) + ". Se alcanzó el saldo máximo.", "win");
 
         const cuerpo = $("historial");
         if (S.giros === 1) cuerpo.innerHTML = "";
         const fila = document.createElement("tr");
+        if (operacion) fila.dataset.operacion = operacion;
         fila.innerHTML = `<td>#${S.giros}</td><td><span class="num-badge ${claseDe(n)}">${etiqueta(n)}</span></td>
-            <td>${colorDe(n)}</td><td class="${neto >= 0 ? "w" : "l"}">${neto >= 0 ? "+" : ""}${fmt(neto)}</td>`;
+            <td>${colorDe(n)}</td><td class="${neto >= 0 ? "w" : "l"}">${!conCuenta && neto < 0 ? "Derrota · 0 puntos" : (neto > 0 ? "+" : "") + fmt(neto)}</td>`;
         cuerpo.prepend(fila);
         while (cuerpo.children.length > 15) cuerpo.lastChild.remove();
 
         dibujarPantalla();
-        if (conCuenta) informarSaldo(S.saldo, true);
     }
 
     window.addEventListener("saldo-actualizado", e => {
-        if (conCuenta && !S.girando) { S.saldo = e.detail.creditos - total(); dibujarPantalla(); }
+        if (conCuenta) { S.saldo = e.detail.creditos; dibujarPantalla(); }
     });
 
     /* ---------- Inicio ---------- */
     async function iniciar() {
+        prepararRueda();
         dibujar(0, null);
         construir();
         if (!conCuenta) {
-            S.saldo = SALDO_DEMO;
+
             $("etiqueta-saldo").textContent = "Saldo demo";
-            mensaje("Modo invitado: juegas con puntos de práctica, sin créditos ni historial.");
+            mensaje("Práctica libre. Coloca tus fichas y gira.");
             dibujarPantalla();
             return;
         }
-        S.bloqueada = true;
-        dibujarPantalla();
-        mensaje("Cargando cuenta...");
-        try {
-            const estado = await solicitarPartida("/api/partidas/actual");
+        operarRuleta = mesaPersistente("/api/ruleta-americana/giro", $("mensaje"), () => {
+            S.bloqueada = true;
+            dibujarPantalla();
+        }, async (r,ap,conAnimacion) => {
+            S.apuestas = ap.apuestas;
+            S.girando = true;
+            const indice = ORDEN.indexOf(r.numero);
+            if (conAnimacion) await new Promise(fin => animar(indice, fin));
+            else dibujar(S.angulo, {a:S.angulo + indice * SL - Math.PI / 2, r:R_CASILLA});
+            terminar(r.numero,r,ap.operacion);
+        }, (estado,aviso,hubo) => {
+            S.apuestas = []; S.girando = false;
             S.saldo = estado.creditos;
-            if (estado.partida) {
-                mensaje("Termina tu partida de " + estado.partida.juego + " antes de jugar a la ruleta.");
-            } else {
-                S.bloqueada = false;
-                mensaje(S.saldo < MINIMA ? "No tienes créditos para jugar." : "Coloca tus fichas y pulsa Girar.");
-            }
-        } catch (error) {
-            mensaje(error.message);
-        }
-        dibujarPantalla();
+            S.bloqueada = Boolean(estado.partida);
+            if (estado.partida) mensaje("Termina tu partida de "+estado.partida.juego+".");
+            else if (aviso || !hubo) mensaje(aviso || "Coloca tus fichas y pulsa Girar.");
+            if (aviso) $("resultado").textContent = aviso;
+            if (!estado.partida && !aviso && hubo && S.saldo < MINIMA) mensaje("Te quedaste sin créditos.", "lose");
+            dibujarPantalla();
+        }, estado => {
+            const anterior = S.bloqueada;
+            S.bloqueada = Boolean(estado.partida);
+            if (estado.partida) mensaje("Termina tu partida de "+estado.partida.juego+".");
+            else if (anterior) mensaje("Coloca tus fichas y pulsa Girar.");
+            dibujarPantalla();
+        });
+        await operarRuleta();
     }
 
+    let operarRuleta;
     let temporizador;
     window.addEventListener("resize", () => { clearTimeout(temporizador); temporizador = setTimeout(construir, 150); });
     iniciar();

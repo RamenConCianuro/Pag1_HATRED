@@ -1,4 +1,3 @@
-/* Dados: usa las variables y clases de Super21.css */
 .dato{background:#082b0a;border:1px solid rgba(213,173,83,.55);border-radius:10px;padding:8px;font-size:.85rem}
 .dato strong{display:block;color:var(--casino-dorado);font-size:1.25rem}
 .saldo-dado{min-width:130px}
@@ -6,10 +5,7 @@
 /* Dados 3D */
 .dice-row{--s:clamp(120px,32vw,200px);display:flex;justify-content:center;gap:calc(var(--s)*.55);padding:28px 0 36px;perspective:1400px}
 .die-wrap{width:var(--s);height:var(--s)}
-.die-wrap.toss{animation:toss 1.5s ease-in-out}
-.die-wrap:nth-child(2).toss{animation-delay:.08s}
-@keyframes toss{0%{transform:translate(0,0)}25%{transform:translate(-18px,-50px)}50%{transform:translate(14px,-10px)}70%{transform:translate(-8px,-26px)}100%{transform:translate(0,0)}}
-.die{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1.5s cubic-bezier(.2,.7,.2,1)}
+.die{position:relative;width:100%;height:100%;transform-style:preserve-3d;}
 .face{position:absolute;inset:0;border-radius:14%;padding:13%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
   background:radial-gradient(circle at 30% 25%,#3a3a3a 0%,#111 35%,#000 100%);
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.07),inset 6px 6px 14px rgba(255,255,255,.12),inset -8px -8px 16px rgba(0,0,0,.8)}
@@ -44,11 +40,14 @@
 /* Historial desplegable */
 .historial summary{cursor:pointer;padding:14px 16px;font-size:1.1rem;color:var(--casino-dorado);list-style:none;display:flex;justify-content:space-between;align-items:center}
 .historial summary::-webkit-details-marker{display:none}
-.historial summary::after{content:"▾";transition:transform .25s}
+.historial summary::after{content:"▾";}
 .historial[open] summary::after{transform:rotate(180deg)}
 .historial[open] summary{border-bottom:1px solid rgba(213,173,83,.4);margin-bottom:8px}
 .historial table{--bs-table-bg:transparent;--bs-table-color:var(--casino-texto);--bs-table-border-color:rgba(213,173,83,.25)}
 .historial th{color:var(--casino-dorado);font-weight:normal}
 .historial td.w{color:#8fe3a5}.historial td.l{color:#ef5558}.vacio td{text-align:center;opacity:.6}
 summary:focus-visible{outline:3px solid #f5eedc;outline-offset:-3px;border-radius:16px}
-@media (prefers-reduced-motion:reduce){.die{transition-duration:.01s}.die-wrap.toss{animation:none}}
+
+.dice-row {--s:clamp(72px,19vw,140px);gap:calc(var(--s)*.67);padding-block:calc(var(--s)*.55);isolation:isolate;}
+.die-wrap {transform-style:preserve-3d;}
+.die .face {backface-visibility:hidden;}

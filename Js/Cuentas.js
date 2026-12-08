@@ -9,7 +9,8 @@ function cuentaInicio() {
         mostrarMenu: false,
 
         async cargarCuenta() {
-            const token = localStorage.getItem("token");
+            exigirSesionMesa();
+            const token = sesionMesa.token;
 
             if (!token) {
                 this.limpiarSesionLocal();
@@ -17,13 +18,16 @@ function cuentaInicio() {
                 return;
             }
 
+            const lectura = iniciarLecturaSaldo();
             try {
                 const resPerfil = await fetch("/api/perfil", {
-                    headers: { "Authorization": "Bearer " + token }
+                    cache: "no-store", headers: { "Authorization": "Bearer " + token }
                 });
 
+                if (!mismaSesion() || saliendoDeCuenta) return;
                 if (resPerfil.status === 401) {
                     this.limpiarSesionLocal();
+                    if (document.getElementById("manual")) window.location.replace("Login.html");
                     this.cargando = false;
                     return;
                 }
@@ -31,10 +35,14 @@ function cuentaInicio() {
                 if (!resPerfil.ok) throw new Error("Error al cargar el perfil");
 
                 const perfil = await resPerfil.json();
-                this.cuenta = perfil;
-                this.creditos = perfil.creditos;
-                localStorage.setItem("sesion", perfil.id);
-                localStorage.setItem("cuenta_activa", JSON.stringify(perfil));
+                if (!mismaSesion() || saliendoDeCuenta) return;
+                if (perfil.id !== sesionMesa.cuenta) return;
+                aplicarLecturaSaldo(lectura, perfil);
+                if (saldoConfirmado === null) await consultarEstadoMesa();
+                if (!mismaSesion() || saliendoDeCuenta) return;
+                this.creditos = saldoConfirmado;
+                this.cuenta = {...perfil, creditos:this.creditos};
+                localStorage.setItem("cuenta_activa", JSON.stringify(this.cuenta));
 
                 await this.cargarEstadisticas(token);
             } catch (error) {
@@ -49,15 +57,18 @@ function cuentaInicio() {
                 headers: { "Authorization": "Bearer " + token }
             });
             if (respuesta.ok) {
-                this.estadisticas = await respuesta.json();
+                const estadisticas = await respuesta.json();
+                if (mismaSesion()) this.estadisticas = estadisticas;
             }
         },
 
         actualizarCreditos(evento) {
-            if (!this.cuenta) return;
-
             this.creditos = evento.detail.creditos;
-            if (evento.detail.finalizada) {
+            if (this.cuenta) {
+                this.cuenta.creditos = this.creditos;
+                localStorage.setItem("cuenta_activa", JSON.stringify(this.cuenta));
+            }
+            if (this.cuenta && evento.detail.finalizada) {
                 this.cargarEstadisticas(localStorage.getItem("token")).catch(() => {
                     this.mensaje = "No se pudieron actualizar las estadísticas.";
                 });
@@ -65,7 +76,8 @@ function cuentaInicio() {
         },
 
         async modificarSaldo() {
-            const token = localStorage.getItem("token");
+            exigirSesionMesa();
+            const token = sesionMesa.token;
             if (!this.cuenta || this.cuenta.tipo !== "admin" || !token) return;
 
             let saldo = Number(this.nuevoSaldo);
@@ -85,11 +97,11 @@ function cuentaInicio() {
                 });
 
                 const datos = await res.json();
+                exigirSesionMesa();
                 if (res.status === 401) this.limpiarSesionLocal();
                 if (!res.ok) throw new Error(datos.mensaje || "Error al actualizar");
 
-                this.creditos = datos.creditos;
-                informarSaldo(datos.creditos);
+                informarSaldo(datos);
                 this.mensaje = "Saldo actualizado en MongoDB";
                 this.nuevoSaldo = "";
             } catch (error) {
@@ -104,9 +116,20 @@ function cuentaInicio() {
             this.cuenta = null;
         },
 
-        cerrarSesion() {
+        async cerrarSesion() {
+            exigirSesionMesa();
+            const token = sesionMesa.token;
+            saliendoDeCuenta = true;
             this.limpiarSesionLocal();
-            window.location.href = "index.html";
+            try {
+                if (token) {
+                    const r = await fetch("/api/logout",{method:"POST",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(4000)});
+                    if (!r.ok && r.status !== 401) throw new Error();
+                }
+            } catch {
+                alert("La sesión se cerró en este navegador. El servidor no confirmó la revocación.");
+            }
+            location.replace("index.html");
         }
     };
 }
