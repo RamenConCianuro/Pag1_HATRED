@@ -50,9 +50,9 @@ Cada cuenta tiene una partida activa a la vez y puede retomarla al recargar. En 
 
 ## Gabinete de Ámbar
 
-Abre Gabinete de Ámbar desde la portada o búscalo por “tragaperras”. Cada línea cuesta 10 créditos. En práctica libre cada giro muestra su premio en puntos. La URL histórica `JardinLunar.html` sigue funcionando y las partidas guardadas con el nombre anterior pueden retomarse. Con una sesión iniciada, Express procesa los giros y las cartas, y MongoDB conserva la partida y el saldo.
+Abre Gabinete de Ámbar desde la portada o búscalo por “tragaperras”. Cada línea cuesta 10 créditos. En práctica libre cada giro muestra su premio en puntos. La vista es `GabineteDeAmbar.html`. Las partidas guardadas con el nombre anterior pueden retomarse. Con una sesión iniciada, Express procesa los giros y las cartas, y MongoDB conserva la partida y el saldo.
 
-La animación completa viene seleccionada. En Cómo jugar puedes alternar al modo suave. Tres, cuatro o cinco faroles activan uno, dos o tres intentos de bonus. Los giros son automáticos y cada salida, situada en una esquina, consume un intento. Al doblar, la mesa muestra una carta descubierta junto a cuatro reversos de Super 21. Elige una carta para voltearla o cobra el premio.
+La animación completa viene seleccionada. En Cómo jugar puedes alternar al modo suave. Tres, cuatro o cinco faroles activan uno, dos o tres intentos de bonus. Los giros son automáticos y cada salida, situada en una esquina, consume un intento. Al doblar, la mesa muestra una carta descubierta junto a cuatro reversos de Super 21. Al elegir se revela primero tu carta y luego las otras tres. Solo la elegida determina el premio.
 
 Para publicar esta versión, descomprime el proyecto completo en la carpeta de la aplicación. Express carga las reglas desde `../Js/JardinLunar/reglas.js`, por lo que `api/` y `Js/` deben quedar al mismo nivel. Copia los recursos públicos a la raíz estática de Nginx y reinicia la API. El único JavaScript en `api/` es `server.js`. Usa la configuración de entorno de tu instancia.
 

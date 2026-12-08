@@ -202,16 +202,33 @@ function abrirMesa() {
   }
   mensaje='Intento '+(partida.intentos+1)+' de 3 · Elige una carta mayor que la de la mesa.';
 }
-async function revelar(elegida) {
-  const b=el('opcionesCartas').children[elegida.indice],img=b.firstChild;
-  const frente=new Image();frente.src=rutaCarta(elegida.carta);
+async function voltearCarta(indice,carta,seleccionada) {
+  const boton=el('opcionesCartas').children[indice];
+  const img=boton.firstChild;
+  const frente=new Image();
+  frente.src=rutaCarta(carta);
   await frente.decode().catch(()=>{});
-  if (!modoSuave) await img.animate([{transform:'rotateY(0)'},{transform:'rotateY(90deg)'}],{duration:490,fill:'forwards'}).finished;
-  img.src=frente.src;img.alt='Tu carta: '+elegida.carta;b.classList.add('descubierta');
+  if (!modoSuave) {
+    await img.animate([{transform:'rotateY(0)'},{transform:'rotateY(90deg)'}],
+      {duration:seleccionada?490:280}).finished;
+  }
+  img.src=frente.src;
+  img.alt=(seleccionada?'Tu carta: ':'Carta: ')+carta;
+  boton.setAttribute('aria-label',img.alt);
+  if (seleccionada) boton.classList.add('descubierta');
   const cuadros=modoSuave?[{opacity:.25},{opacity:1}]:[{transform:'rotateY(-90deg)'},{transform:'rotateY(0)'}];
-  await img.animate(cuadros,{duration:560,fill:'forwards'}).finished;
+  await img.animate(cuadros,{duration:seleccionada?560:350}).finished;
+}
+async function revelar(elegida) {
+  await voltearCarta(elegida.indice,elegida.carta,true);
   mensaje='Mesa '+partida.mesa+' · Tu carta '+elegida.carta;
-  controles();await pausa(1550);
+  controles();
+  if (elegida.cartas) {
+    await Promise.all(elegida.cartas.map((carta,i)=>{
+      if (i!==elegida.indice) return voltearCarta(i,carta,false);
+    }));
+  }
+  await pausa(1550);
 }
 async function jugar(tipo,indice) {
   if (ocupada || !partida || recuperar) return;

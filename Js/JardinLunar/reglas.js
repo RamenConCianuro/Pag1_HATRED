@@ -97,7 +97,8 @@ function avanzarJardin(p,accion,indice,azar) {
   } else if (p.fase==='riesgo' && accion==='elegir' && Number.isInteger(indice) && indice>=0 && indice<4) {
     const carta=p.ocultas[indice];
     const diferencia=valoresCarta.indexOf(carta.split('-')[0])-valoresCarta.indexOf(p.mesa.split('-')[0]);
-    p.elegida={indice,carta,diferencia}; delete p.ocultas;
+    p.elegida={indice,carta,diferencia,cartas:p.ocultas.slice()};
+    delete p.ocultas;
     p.intentos++;
     if (diferencia<0) p.pendiente=0;
     if (diferencia>0) p.pendiente*=2;
