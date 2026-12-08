@@ -1,83 +1,5 @@
-:root{
-    --casino-verde: #082b0a;
-    --casino-dorado: #d5ad53;
-    --casino-texto: #f5eedc;
-}
-
-body {
-    min-height: 100vh;
-    min-height: 100svh;
-    color: var(--casino-texto);
-    background-color: var(--casino-verde);
-    background-image:
-    linear-gradient(rgba(3, 19, 8, .35), rgba(3, 19, 8, .50)),
-    url("../Imagenes/background.png");
-    background-position: center;
-    background-size: cover;
-}
-
-.barra {
-    background: rgba(8, 43, 10, .96);
-    border-bottom: 1px solid var(--casino-dorado);
-}
-
-.marca {
-    color: #ef5558;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(1.35rem, 4vw, 1.9rem);
-    font-weight: bold;
-    text-decoration: none;
-    text-shadow: 0 2px 3px #000;
-}
-
-.marca:hover { color: #ff777a; }
-
-.btn-dorado {
-    --bs-btn-color: #16200f;
-    --bs-btn-bg: var(--casino-dorado);
-    --bs-btn-border-color: var(--casino-dorado);
-    --bs-btn-hover-color: #10170b;
-    --bs-btn-hover-bg: #e8c779;
-    --bs-btn-hover-border-color: #e8c779;
-    --bs-btn-active-color: #10170b;
-    --bs-btn-active-bg: #c49a40;
-    --bs-btn-active-border-color: #c49a40;
-    --bs-btn-focus-shadow-rgb: 213, 173, 83;
-    font-weight: 600;
-}
-
-.btn-outline-dorado {
-    --bs-btn-color: var(--casino-dorado);
-    --bs-btn-border-color: var(--casino-dorado);
-    --bs-btn-hover-color: #16200f;
-    --bs-btn-hover-bg: var(--casino-dorado);
-    --bs-btn-hover-border-color: var(--casino-dorado);
-    --bs-btn-active-color: #16200f;
-    --bs-btn-active-bg: #e8c779;
-    --bs-btn-active-border-color: #e8c779;
-    --bs-btn-focus-shadow-rgb: 213, 173, 83;
-}
-
-.boton-icono {
-    width: 44px;
-    height: 44px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.boton-icono img { filter: invert(1); }
-.boton-icono:hover img { filter: none; }
-.texto-dorado { color: var(--casino-dorado); }
-.texto-suave { color: #c4cebf; }
-
-.titulo {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(2.25rem, 6vw, 4rem);
-}
-
 .tarjeta-juego {
+    width: 100%;
     max-width: 580px;
     background: #0c1c12;
     border: 1px solid rgba(213, 173, 83, .55);
@@ -86,32 +8,11 @@ body {
 }
 
 .imagen-juego {
+    display: block;
     width: 100%;
-    aspect-ratio: 2 / 1;
+    height: auto;            /* ignora los atributos height del HTML */
+    aspect-ratio: 3 / 2;     /* mismo tamaño para todas las tarjetas */
     object-fit: cover;
+    object-position: center;
 }
-
-a:focus-visible {
-    outline: 3px solid #f5eedc;
-    outline-offset: 4px;
-}
-
-footer{ border-top: 1px solid rgba(213, 173, 83, .2); }
-
-.cuenta-menu { 
-    position: absolute; right: 0; top: 100%; margin-top: 10px; width: 290px;
-    max-width: 90vw; background: #082B0A; border: 1px solid goldenrod;
-    border-radius: 10px; padding: 18px; color: white; z-index: 1000;
-    box-shadow: 0 6px 16px rgba(0,0,0,.6); 
-}
-
-.cuenta-menu h5, .cuenta-menu .saldo { color: goldenrod; }
-
-.cuenta-menu .datos { border-top: 1px solid #806522; margin-top: 12px; padding-top: 12px; }
-
-
-
-
-
-
 

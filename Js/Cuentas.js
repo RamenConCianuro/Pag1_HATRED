@@ -2,54 +2,83 @@ function cuentaInicio() {
     return {
         cuenta: null,
         creditos: 0,
+        estadisticas: { partidas: 0, victorias: 0, derrotas: 0 },
         nuevoSaldo: "",
         mensaje: "",
         cargando: true,
         mostrarMenu: false,
 
         async cargarCuenta() {
-            let id = localStorage.getItem("sesion");
+            exigirSesionMesa();
+            const token = sesionMesa.token;
 
-            if (id !== null) {
-                try {
-                    let guardada = localStorage.getItem("cuenta_activa");
-                    if (guardada) {
-                        let datos = JSON.parse(guardada);
-                        if (String(datos.id) === id) this.cuenta = datos;
-                    }
-                    if (!this.cuenta) {
-                        let respuesta = await fetch("Json/Cuentas.json");
-                        if (!respuesta.ok) respuesta = await fetch("Cuentas.json");
-                        if (!respuesta.ok) throw new Error("No se pudo cargar");
-                        const cuentas = await respuesta.json();
-                        this.cuenta = cuentas.find(c => String(c.id) === id) || null;
-                        if (this.cuenta) localStorage.setItem("cuenta_activa", JSON.stringify(this.cuenta));
-                    }
+            if (!token) {
+                this.limpiarSesionLocal();
+                this.cargando = false;
+                return;
+            }
 
-                    if (this.cuenta) {
-                        let saldoGuardado = localStorage.getItem("creditos_" + id);
-                        if (saldoGuardado === null) {
-                            this.creditos = this.cuenta.creditos;
-                        } else {
-                            this.creditos = Number(saldoGuardado);
-                        }
-                    }
-                } catch (error) {
-                    this.mensaje = "Error al cargar la cuenta";
+            const lectura = iniciarLecturaSaldo();
+            try {
+                const resPerfil = await fetch("/api/perfil", {
+                    cache: "no-store", headers: { "Authorization": "Bearer " + token }
+                });
+
+                if (!mismaSesion() || saliendoDeCuenta) return;
+                if (resPerfil.status === 401) {
+                    this.limpiarSesionLocal();
+                    if (document.getElementById("manual")) window.location.replace("Login.html");
+                    this.cargando = false;
+                    return;
                 }
+
+                if (!resPerfil.ok) throw new Error("Error al cargar el perfil");
+
+                const perfil = await resPerfil.json();
+                if (!mismaSesion() || saliendoDeCuenta) return;
+                if (perfil.id !== sesionMesa.cuenta) return;
+                aplicarLecturaSaldo(lectura, perfil);
+                if (saldoConfirmado === null) await consultarEstadoMesa();
+                if (!mismaSesion() || saliendoDeCuenta) return;
+                this.creditos = saldoConfirmado;
+                this.cuenta = {...perfil, creditos:this.creditos};
+                localStorage.setItem("cuenta_activa", JSON.stringify(this.cuenta));
+
+                await this.cargarEstadisticas(token);
+            } catch (error) {
+                this.mensaje = "Error al conectar con el servidor";
+            } finally {
+                this.cargando = false;
             }
-            this.cargando = false;
         },
 
-        actualizarCreditos() {
+        async cargarEstadisticas(token) {
+            const respuesta = await fetch("/api/estadisticas", {
+                headers: { "Authorization": "Bearer " + token }
+            });
+            if (respuesta.ok) {
+                const estadisticas = await respuesta.json();
+                if (mismaSesion()) this.estadisticas = estadisticas;
+            }
+        },
+
+        actualizarCreditos(evento) {
+            this.creditos = evento.detail.creditos;
             if (this.cuenta) {
-                let guardado = localStorage.getItem("creditos_" + this.cuenta.id);
-                if (guardado !== null) this.creditos = Number(guardado);
+                this.cuenta.creditos = this.creditos;
+                localStorage.setItem("cuenta_activa", JSON.stringify(this.cuenta));
+            }
+            if (this.cuenta && evento.detail.finalizada) {
+                this.cargarEstadisticas(localStorage.getItem("token")).catch(() => {
+                    this.mensaje = "No se pudieron actualizar las estadísticas.";
+                });
             }
         },
 
-        modificarSaldo() {
-            if (!this.cuenta || this.cuenta.tipo !== "admin") return;
+        async modificarSaldo() {
+            exigirSesionMesa();
+            const token = sesionMesa.token;
+            if (!this.cuenta || this.cuenta.tipo !== "admin" || !token) return;
 
             let saldo = Number(this.nuevoSaldo);
             if (this.nuevoSaldo === "" || !Number.isInteger(saldo) || saldo < 0 || saldo > 10000) {
@@ -57,17 +86,50 @@ function cuentaInicio() {
                 return;
             }
 
-            this.creditos = saldo;
-            localStorage.setItem("creditos_" + this.cuenta.id, saldo);
-            window.dispatchEvent(new Event("saldo-actualizado"));
-            this.mensaje = "Saldo actualizado";
-            this.nuevoSaldo = "";
+            try {
+                const res = await fetch("/api/perfil/creditos", {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + token
+                    },
+                    body: JSON.stringify({ creditos: saldo })
+                });
+
+                const datos = await res.json();
+                exigirSesionMesa();
+                if (res.status === 401) this.limpiarSesionLocal();
+                if (!res.ok) throw new Error(datos.mensaje || "Error al actualizar");
+
+                informarSaldo(datos);
+                this.mensaje = "Saldo actualizado en MongoDB";
+                this.nuevoSaldo = "";
+            } catch (error) {
+                this.mensaje = error.message;
+            }
         },
 
-        cerrarSesion() {
+        limpiarSesionLocal() {
+            localStorage.removeItem("token");
             localStorage.removeItem("sesion");
             localStorage.removeItem("cuenta_activa");
-            window.location.href = "index.html";
+            this.cuenta = null;
+        },
+
+        async cerrarSesion() {
+            exigirSesionMesa();
+            const token = sesionMesa.token;
+            saliendoDeCuenta = true;
+            this.limpiarSesionLocal();
+            try {
+                if (token) {
+                    const r = await fetch("/api/logout",{method:"POST",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(4000)});
+                    if (!r.ok && r.status !== 401) throw new Error();
+                }
+            } catch {
+                alert("La sesión se cerró en este navegador. El servidor no confirmó la revocación.");
+            }
+            location.replace("index.html");
         }
     };
 }

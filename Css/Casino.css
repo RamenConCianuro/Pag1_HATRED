@@ -1,0 +1,147 @@
+:root{
+    --casino-verde: #082b0a;
+    --casino-dorado: #d5ad53;
+    --casino-texto: #f5eedc;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100svh;
+    color: var(--casino-texto);
+    background-color: var(--casino-verde);
+    background-image: linear-gradient(rgba(3, 19, 8, .35), rgba(3, 19, 8, .50)), url("../Imagenes/background.png");
+    background-position: center;
+    background-size: cover;
+}
+
+.barra {
+    background: rgba(8, 43, 10, .96);
+    border-bottom: 1px solid var(--casino-dorado);
+}
+
+.Esquilax,.marca {
+    color: #ef5558;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.35rem, 4vw, 1.9rem);
+    font-weight: bold;
+    text-decoration: none;
+    text-shadow: 0 2px 3px #000;
+}
+
+.Esquilax:hover,.marca:hover { color: #ff777a; }
+
+.btn-dorado {
+    --bs-btn-color: #16200f;
+    --bs-btn-bg: var(--casino-dorado);
+    --bs-btn-border-color: var(--casino-dorado);
+    --bs-btn-hover-color: #10170b;
+    --bs-btn-hover-bg: #e8c779;
+    --bs-btn-hover-border-color: #e8c779;
+    --bs-btn-active-color: #10170b;
+    --bs-btn-active-bg: #c49a40;
+    --bs-btn-active-border-color: #c49a40;
+    --bs-btn-focus-shadow-rgb: 213, 173, 83;
+    font-weight: 600;
+}
+
+.btn-outline-dorado {
+    --bs-btn-color: var(--casino-dorado);
+    --bs-btn-border-color: var(--casino-dorado);
+    --bs-btn-hover-color: #16200f;
+    --bs-btn-hover-bg: var(--casino-dorado);
+    --bs-btn-hover-border-color: var(--casino-dorado);
+    --bs-btn-active-color: #16200f;
+    --bs-btn-active-bg: #e8c779;
+    --bs-btn-active-border-color: #e8c779;
+    --bs-btn-focus-shadow-rgb: 213, 173, 83;
+}
+
+.boton-icono {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.boton-icono img { filter: invert(1); }
+.boton-icono:hover img { filter: none; }
+.texto-dorado { color: var(--casino-dorado); }
+.texto-suave { color: #c4cebf; }
+
+.titulo {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(2.25rem, 6vw, 4rem);
+}
+
+
+.mesa {
+    background: rgba(12, 28, 18, .96);
+    border: 1px solid rgba(213, 173, 83, .55);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .35);
+}
+
+.btn:focus-visible,
+a:focus-visible {
+    outline: 3px solid #f5eedc;
+    outline-offset: 4px;
+}
+
+.cuenta-menu { position: absolute; right: 0; top: 100%; margin-top: 10px; width: 290px; max-width: 90vw; background: #082B0A; border: 1px solid goldenrod; border-radius: 10px; padding: 18px; color: white; z-index: 1000; box-shadow: 0 6px 16px rgba(0,0,0,.6); }
+.cuenta-menu h5, .cuenta-menu .saldo { color: goldenrod; }
+.cuenta-menu .datos { border-top: 1px solid #806522; margin-top: 12px; padding-top: 12px; }
+
+:root {
+    --casino-verde:#101e1c;
+    --casino-dorado:#dfc48a;
+    --casino-texto:#f2eee4;
+    --panel:#182b27;
+    --filete:#566350;
+}
+body {color:var(--casino-texto); background-color:#101e19;background-image:linear-gradient(150deg,rgba(10,23,18,.70),rgba(8,17,14,.83)),url("../Imagenes/background.png");background-size:cover;background-position:center top;background-attachment:fixed; font-family:system-ui,sans-serif}
+.barra {position:relative;z-index:8;background:#101e1b;border-bottom:1px solid #73684d;}
+.barra .marca,.barra .Esquilax,.barra #Esquilax {color:#f0dcaf;text-shadow:none;font-family:Georgia,serif;font-weight:600;letter-spacing:-.035em;}
+.titulo,.card-title,#manual h2,h1 {font-family:Georgia,serif;letter-spacing:-.025em;}
+.btn {border-radius:.5rem;}
+.btn-outline-dorado {--bs-btn-border-color:#918462;}
+:is(.mesa,.maquina,.tarjeta-juego,.apuesta-panel,.cuadro,.cuenta-menu) {background:var(--panel);color:var(--casino-texto);border-color:var(--filete);box-shadow:0 10px 26px #0003;}
+.cuenta-menu {z-index:12;}
+.texto-suave {color:#c2cfc7;}
+.text-uppercase.small {letter-spacing:.12em;}
+.dato,.marcador,#resultadoss,.paso {background:#10231f;border-color:#516255;}
+.mesa .resultado-msg.lose {color:#f3a49b;}
+.tarjeta-juego .imagen-juego {filter:saturate(.8);}
+.herramientas {display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap;}
+.herramientas .btn {font-size:.9rem;}
+#manual {width:min(92vw,600px);max-height:84svh;margin:auto;padding:clamp(17px,3vw,28px);border:1px solid #80785b;border-radius:16px;color:var(--casino-texto);background:#162923;box-shadow:0 20px 80px #0007;overscroll-behavior:contain;}
+#manual::backdrop {background:#05110ed4;}
+#manual .dialog-top {display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--filete);padding-bottom:.75rem;}
+#manual h2 {margin:0;color:var(--casino-dorado);font-size:1.8rem;}
+#manual h3 {font:bold 1.13rem Georgia,serif;color:#e2cb9b;margin:1.25rem 0 .4rem;}
+#manual p {font-size:.94rem;line-height:1.6;margin:.45rem 0 .85rem;}
+#manual button {background:#172c25;border:1px solid #8e805e;border-radius:.45rem;color:#e6ce9b;padding:.4rem .85rem;}
+#manual button:hover {background:#2f4438;}
+.cabecera {flex-wrap:wrap;}
+.jardin .marco {background:linear-gradient(135deg,#ddcba3,#6f6b52,#b19b70);}
+.jardin .casilla {background:#0a211b;}
+.jardin .marcador {background:#112520;border-color:var(--filete);}
+.jardin #riesgo,.jardin #nucleo {background:#1c3930;}
+[hidden],[x-cloak] {display:none!important;}
+html:not(.modo-usuario) .cuenta-solo,.modo-usuario .practica-solo {display:none!important;}
+@media(max-width:575px) {
+    .barra .container {gap:.6rem!important;padding-block:.6rem!important;}
+    .herramientas .btn {padding:.35rem .62rem;}
+    #manual {max-height:82svh;}
+}
+
+body:has(#titulo-principal) #titulo-principal {font-size:clamp(2.8rem,6vw,4.8rem);line-height:1.06;}
+.tarjeta-juego .imagen-juego {aspect-ratio:1.85;}
+.tarjeta-juego {transition:border-color .2s ease;}
+.tarjeta-juego:focus-within,.tarjeta-juego:hover {border-color:#b19f75;}
+.form-control,.bet-row input {color:var(--casino-texto);background:#10231f;border-color:#667365;}
+.form-control:focus {background:#122820;color:var(--casino-texto);border-color:var(--casino-dorado);box-shadow:0 0 0 .18rem #b49f6338;}
+.form-control::placeholder {color:#adb9ae;}
+.resultados-busqueda {background:#162a23;border-color:#817859;}
+
+.pie-casino {border-top:1px solid rgba(213,173,83,.2)}

@@ -1,289 +1,141 @@
-//cartas
-class Card{
-    #val;
-    #pinta; 
+(() => {
+    const id = nombre => document.getElementById(nombre);
+    const formulario = id("form-apuesta");
+    const apostar = formulario.querySelector("button");
+    let partida = null, practica = null, ocupada = false, bloqueada = false, sincronizacionPendiente = false;
 
-    constructor(val, pinta){
-        this.#val = val;
-        this.#pinta = pinta; 
+    function controles() {
+        apostar.disabled = ocupada || bloqueada || Boolean(partida);
+        id("pedir").disabled = id("plantar").disabled = ocupada || bloqueada || !partida || !!partida.resultado;
+        id("otra-partida").disabled = ocupada;
     }
-    getVal(){ return this.#val; }
-    getPinta(){  return this.#pinta; }
-    getValNumeric(){
-        if(isNaN(this.#val)){ // A, J, Q, K
-            if (this.#val === "A") return 11;
-            return 10;
-        }
-        return parseInt(this.#val);
+    function saldo(n) {
+        id("saldo").textContent = id("saldo-final").textContent = n;
     }
-    isAce(){ return this.#val === "A"; }
-    getImageCode(){ return `${this.#val}-${this.#pinta}`; }
-}
-
-//crar los mazos 
-class CreateCards{
-    #baraja; 
-
-    constructor(){
-        this.#baraja = []; 
-        this.buildMazo(); 
+    function animar(img, cuadros, ms) {
+        const movimiento = Mesa.suave() ? [{opacity:.55},{opacity:1}] : cuadros;
+        return img.animate(movimiento, {duration:Mesa.suave() ? 410 : ms, easing:"ease-in-out"}).finished;
     }
-
-    buildMazo(){
-        const values = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-        const pintas = ["C", "D", "H", "S"];
-        this.#baraja = []; 
-
-        for(let pi of pintas){
-            for(let v of values){
-                this.#baraja.push(new Card(v, pi));
-
+    async function cartas(zona, mano, animacion = true) {
+        const fila = id(zona);
+        while (fila.children.length > mano.length) fila.lastChild.remove();
+        for (let i = 0; i < mano.length; i++) {
+            const codigo = mano[i];
+            let img = fila.children[i];
+            if (img?.dataset.carta === codigo) continue;
+            const nueva = !img;
+            if (nueva) {
+                img = new Image();
+                fila.append(img);
+            } else if (animacion) {
+                Mesa.tocar("vuelta");
+                await animar(img,[{transform:"rotateY(0)"},{transform:"rotateY(90deg)"}],470);
             }
+            img.dataset.carta = codigo;
+            img.src = "Imagenes/cards/" + codigo + ".png";
+            img.alt = codigo === "BACK" ? "Carta oculta" : codigo;
+            if (nueva && animacion) Mesa.tocar("carta");
+            if (animacion) await animar(img,nueva ? [{opacity:0,transform:"translate(32px,-21px) rotate(7deg)"},{opacity:1,transform:"none"}]
+                : [{transform:"rotateY(-90deg)"},{transform:"rotateY(0)"}],590);
         }
     }
-
-    /*ver(){
-        for(let i = 0; i < this.#baraja.length; i++){
-            console.log(this.#baraja[i]);
-        }
-    }*/
-
-    desordenarMazo(){
-        for(let i = 0; i < this.#baraja.length; i++){
-            let j = Math.floor(Math.random() * this.#baraja.length);
-            let temp = this.#baraja[i];
-            this.#baraja[i] = this.#baraja[j];
-            this.#baraja[j] = temp;
-        }
-    }
-
-    popCard(){
-        return this.#baraja.pop();
-    }
-}
-
-class Player{
-    #nombre;
-    #mano;
-    #score;
-    #aceCount;
-
-    constructor(nombre){
-        this.#nombre = nombre;
-        this.#mano = [];
-        this.#score = 0;
-        this.#aceCount = 0;
-    }
-    getNombre(){ return this.#nombre; }
-    getMano(){ return this.#mano; }
-    getScore(){ return this.#score; }
-    getAceCount(){ return this.#aceCount; }
-    addCard(card){
-        this.#mano.push(card);
-        this.#score += card.getValNumeric();
-        if (card.isAce()) {
-            this.#aceCount += 1;
+    async function pintar(estado, publicar = true, animacion = true) {
+        if (modoUsuario && publicar) confirmarEstadoOperacion(estado);
+        if (partida && partida.id !== estado.partida.id) limpiarPartida();
+        const nueva = !partida;
+        partida = estado.partida;
+        const html = document.documentElement;
+        html.classList.remove("partida-terminada");
+        html.classList.add("en-partida");
+        id("resultadoss").style.display = "none";
+        if (modoUsuario) saldo(saldoConfirmado ?? estado.creditos);
+        if (nueva) await cartas("dealer-cards", partida.dealer, animacion);
+        await cartas("player-cards", partida.jugador, animacion);
+        id("player-sum").textContent = partida.puntosJugador;
+        if (!nueva) await cartas("dealer-cards", partida.dealer, animacion);
+        id("dealer-sum").textContent = partida.puntosDealer ?? "";
+        if (partida.resultado) {
+            html.classList.remove("en-partida");
+            html.classList.add("partida-terminada");
+            const texto = {ganar:"¡Ganaste!",empatar:"Empate.",perder:"Perdiste."};
+            id("resultadoss").textContent = texto[partida.resultado] + (modoUsuario ? "" :
+                " Ganancia de práctica: " + (partida.resultado === "ganar" ? partida.apuesta / 2 : 0) + " puntos.");
+            id("resultadoss").style.display = "block";
         }
     }
-    getAdjustedScore(){
-        let currentScore = this.#score;
-        let currentAces = this.#aceCount;
-        while (currentScore > 21 && currentAces > 0) {
-            currentScore -= 10;
-            currentAces -= 1;
-        }
-        return currentScore;
-    }
-}
-
-// Blackjack para usuarios con créditos
-let idCuenta = localStorage.getItem("sesion");
-let saldo = 0;
-let apuesta = 0;
-let juego = null;
-const LIMITE = 10000;
-
-async function cargarSaldo() {
-    const mensaje = document.getElementById("error-apuesta");
-    const boton = document.querySelector("#form-apuesta button");
-    boton.disabled = true;
-    mensaje.innerText = "Cargando cuenta...";
-
-    try {
-        if (idCuenta === null) throw new Error("No hay una sesión iniciada");
-
-        let cuenta = null;
-        const datosGuardados = localStorage.getItem("cuenta_activa");
-        if (datosGuardados) {
-            const datos = JSON.parse(datosGuardados);
-            if (String(datos.id) === String(idCuenta)) cuenta = datos;
-        }
-
-        if (!cuenta) {
-            let respuesta = await fetch("Json/Cuentas.json");
-            if (!respuesta.ok) respuesta = await fetch("Cuentas.json");
-            if (!respuesta.ok) throw new Error("No se encontró Cuentas.json");
-            const cuentas = await respuesta.json();
-            cuenta = cuentas.find(c => String(c.id) === String(idCuenta));
-            if (cuenta) localStorage.setItem("cuenta_activa", JSON.stringify(cuenta));
-        }
-        if (!cuenta) throw new Error("La sesión no corresponde a una cuenta");
-
-        const guardado = localStorage.getItem("creditos_" + idCuenta);
-        saldo = guardado === null ? Number(cuenta.creditos) : Number(guardado);
-        if (!Number.isFinite(saldo) || saldo < 0 || saldo > LIMITE) {
-            throw new Error("El saldo guardado no es válido");
-        }
-
-        actualizarSaldo();
-        mensaje.innerText = "";
-        boton.disabled = false;
-    } catch (error) {
-        mensaje.innerText = error.message;
-        console.error("Error al cargar la cuenta:", error);
-    }
-}
-
-function actualizarSaldo() {
-    document.getElementById("saldo").innerText = saldo;
-    document.getElementById("saldo-final").innerText = saldo;
-}
-
-function guardarSaldo() {
-    localStorage.setItem("creditos_" + idCuenta, saldo);
-    actualizarSaldo();
-    window.dispatchEvent(new Event("saldo-actualizado"));
-}
-
-function apostar(evento) {
-    evento.preventDefault();
-    let monto = Number(document.getElementById("monto-apuesta").value);
-    if (!Number.isInteger(monto) || monto <= 0 || monto > saldo) {
-        document.getElementById("error-apuesta").innerText = "Ingresa una apuesta válida que no supere tu saldo";
-        return;
-    }
-    apuesta = monto;
-    saldo -= apuesta;
-    guardarSaldo();
-    document.getElementById("error-apuesta").innerText = "";
-    document.documentElement.classList.add("en-partida");
-    document.documentElement.classList.remove("partida-terminada");
-    document.getElementById("dealer-cards").innerHTML = "";
-    document.getElementById("player-cards").innerHTML = "";
-    document.getElementById("dealer-sum").innerText = "";
-    document.getElementById("player-sum").innerText = "";
-    document.getElementById("resultadoss").style.display = "none";
-    document.getElementById("pedir").disabled = false;
-    document.getElementById("plantar").disabled = false;
-    juego = new BlackjackUsuario();
-    juego.start();
-}
-
-function terminarPartida(resultado) {
-    if (resultado === "ganar") saldo += apuesta * 1.5;
-    if (resultado === "empatar") saldo += apuesta;
-    saldo = Math.min(LIMITE, saldo);
-    // Permitir medios créditos cuando la apuesta es impar
-    saldo = Math.round(saldo * 100) / 100;
-    guardarSaldo();
-    document.getElementById("pedir").disabled = true;
-    document.getElementById("plantar").disabled = true;
-    document.documentElement.classList.remove("en-partida");
-    document.documentElement.classList.add("partida-terminada");
-    const textos = {ganar:"¡Ganaste!", empatar:"¡Empate!", perder:"¡Perdiste!"};
-    let cuadro = document.getElementById("resultadoss");
-    cuadro.innerText = textos[resultado];
-    cuadro.style.display = "block";
-    apuesta = 0;
-}
-
-class BlackjackUsuario {
-    #deck;
-    #dealer;
-    #player;
-    #hiddenCard;
-    #hiddenImgElement;
-    #terminado;
-
-    constructor() {
-        this.#deck = new CreateCards();
-        this.#dealer = new Player("Dealer");
-        this.#player = new Player("Jugador");
-        this.#terminado = false;
-    }
-
-    start() {
-        this.#deck.desordenarMazo();
-        this.#hiddenCard = this.#deck.popCard();
-        this.#dealer.addCard(this.#hiddenCard);
-        this.#hiddenImgElement = document.createElement("img");
-        this.#hiddenImgElement.src = "Imagenes/cards/BACK.png";
-        document.getElementById("dealer-cards").append(this.#hiddenImgElement);
-        let carta = this.#deck.popCard();
-        this.#dealer.addCard(carta);
-        this.renderCard("dealer-cards", carta);
-        for (let i = 0; i < 2; i++) {
-            carta = this.#deck.popCard();
-            this.#player.addCard(carta);
-            this.renderCard("player-cards", carta);
-        }
-        document.getElementById("player-sum").innerText = this.#player.getAdjustedScore();
-    }
-
-    hit() {
-        if (this.#terminado) return;
-        let carta = this.#deck.popCard();
-        this.#player.addCard(carta);
-        this.renderCard("player-cards", carta);
-        let puntos = this.#player.getAdjustedScore();
-        document.getElementById("player-sum").innerText = puntos;
-        if (puntos > 21) {
-            this.#terminado = true;
-            terminarPartida("perder");
+    async function ejecutar(operacion) {
+        if (ocupada || bloqueada) return;
+        ocupada = true; controles();
+        try { await operacion(); }
+        catch (error) {
+            const mensaje = id(partida ? "resultadoss" : "error-apuesta");
+            mensaje.style.display = "block";
+            mensaje.textContent = error.message;
+            if (modoUsuario) sincronizacionPendiente = true;
+        } finally {
+            ocupada = false; controles();
+            if (sincronizacionPendiente) { sincronizacionPendiente = false; refrescarSaldoMesa(); }
         }
     }
-
-    stay() {
-        if (this.#terminado) return;
-        this.#terminado = true;
-        this.#hiddenImgElement.src = "Imagenes/cards/" + this.#hiddenCard.getImageCode() + ".png";
-        while (this.#dealer.getAdjustedScore() < 17) {
-            let carta = this.#deck.popCard();
-            this.#dealer.addCard(carta);
-            this.renderCard("dealer-cards", carta);
+    formulario.onsubmit = e => {
+        e.preventDefault();
+        if (partida) return;
+        ejecutar(async () => {
+            const importe = id("monto-apuesta").valueAsNumber;
+            id("error-apuesta").textContent = "";
+            if (modoUsuario) await pintar(await solicitarPartida("/api/partidas",{juego:"Super 21",apuesta:importe}));
+            else { practica = mesaPractica21(importe); await pintar(practica.estado()); }
+        });
+    };
+    for (const accion of ["pedir","plantar"]) {
+        id(accion).onclick = () => ejecutar(async () => {
+            if (!partida || partida.resultado) return;
+            await pintar(modoUsuario ? await solicitarPartida("/api/partidas/accion",{id:partida.id,turno:partida.turno,accion}) : practica.jugar(accion));
+        });
+    }
+    function limpiarPartida() {
+        partida = practica = null;
+        for (const zona of ["dealer-cards","player-cards","player-sum","dealer-sum"]) id(zona).replaceChildren();
+        id("resultadoss").style.display = "none";
+        document.documentElement.classList.remove("partida-terminada", "en-partida");
+    }
+    id("otra-partida").onclick = () => { limpiarPartida(); controles(); };
+    if (modoUsuario) ejecutar(async () => {
+        const estado = await consultarEstadoMesa();
+        saldo(estado.creditos);
+        if (estado.partida?.juego === "Super 21") await pintar(estado, false);
+        else if (estado.partida) {
+            bloqueada = true;
+            id("error-apuesta").textContent = "Termina tu partida de " + estado.partida.juego + ".";
         }
-        let jugador = this.#player.getAdjustedScore();
-        let dealer = this.#dealer.getAdjustedScore();
-        document.getElementById("dealer-sum").innerText = dealer;
-        if (dealer > 21 || jugador > dealer) terminarPartida("ganar");
-        else if (jugador === dealer) terminarPartida("empatar");
-        else terminarPartida("perder");
-    }
-
-    renderCard(id, carta) {
-        let imagen = document.createElement("img");
-        imagen.src = "Imagenes/cards/" + carta.getImageCode() + ".png";
-        document.getElementById(id).append(imagen);
-    }
-}
-
-document.getElementById("form-apuesta").addEventListener("submit", apostar);
-document.getElementById("pedir").addEventListener("click", () => { if (juego) juego.hit(); });
-document.getElementById("plantar").addEventListener("click", () => { if (juego) juego.stay(); });
-document.getElementById("otra-partida").addEventListener("click", () => {
-    document.documentElement.classList.remove("partida-terminada");
-    document.getElementById("monto-apuesta").value = "";
-    juego = null;
-});
-cargarSaldo();
-
-// Sincronizar cuando el administrador modifica sus créditos desde el menú
-window.addEventListener("saldo-actualizado", function() {
-    if (!document.documentElement.classList.contains("en-partida")) {
-        let guardado = localStorage.getItem("creditos_" + idCuenta);
-        if (guardado !== null) {
-            saldo = Number(guardado);
-            actualizarSaldo();
+    });
+    window.addEventListener("saldo-actualizado", e => saldo(e.detail.creditos));
+    window.addEventListener("mesa-actualizada", async e => {
+        if (!modoUsuario) return;
+        if (ocupada) { sincronizacionPendiente = true; return; }
+        const estado = e.detail;
+        const propia = estado.partida?.juego === "Super 21" ? estado.partida : null;
+        ocupada = true; controles();
+        try {
+            bloqueada = Boolean(estado.partida && !propia);
+            if (propia) {
+                if (!mismaPartida(partida, propia)) await pintar(estado, false, false);
+                else id("resultadoss").style.display = "none";
+            } else if (partida && !partida.resultado) {
+                const ultima = estado.ultimaPartida;
+                if (ultima?.id === partida.id && ultima.resultado) {
+                    await pintar({...estado, partida:ultima}, false, false);
+                } else {
+                    limpiarPartida();
+                    id("error-apuesta").textContent = "La partida terminó en otra pestaña.";
+                }
+            }
+            if (bloqueada) id("error-apuesta").textContent = "Termina tu partida de " + estado.partida.juego + ".";
+            else if (!partida || propia) id("error-apuesta").textContent = "";
+        } finally {
+            ocupada = false; controles();
+            if (sincronizacionPendiente) { sincronizacionPendiente = false; refrescarSaldoMesa(); }
         }
-    }
-});
+    });
+    controles();
+})();

@@ -1,0 +1,82 @@
+[x-cloak], [hidden] { display: none !important; }
+.jardin { width: min(100%, 1600px); }
+.cabecera, .marcador, .maquina-top, .bonus-top, .controles, .pie, .dialog-top, .herramientas, .ajuste, .paso, .botones { display:flex; align-items:center; gap:12px; }
+.cabecera,.maquina-top,.bonus-top,.pie,.dialog-top { justify-content:space-between; }
+.cabecera { padding:0 4px 12px; }.identidad .titulo { font-size:clamp(2rem,4vw,3.5rem); }
+.maquina, #riesgo, #manual {
+  color:var(--casino-texto); background:#0c1c12; border:1px solid rgba(213,173,83,.65);
+  border-radius:16px; box-shadow:0 16px 48px rgba(0,0,0,.35);
+}
+.maquina { padding:clamp(8px,1.3vw,22px); }
+.marcador { padding:8px 0; border:1px solid #655d40; border-radius:10px; background:#082b0a; }
+.marcador>div { flex:1; text-align:center; }.marcador>div+div {border-left:1px solid #566544;}
+.marcador strong {display:inline-block;margin-inline:8px;color:var(--casino-dorado);font-size:clamp(18px,2.5vw,32px);}
+.maquina-top,.pie,#lectura { font-size:.82rem; color:#d4dbce; }.maquina-top{padding:6px;}
+#luz { display:inline-block;background:#a9dc9d;width:8px;height:8px;border-radius:50%;margin-right:6px; }
+.pista {display:grid;grid-template-columns:26px minmax(0,1fr) 26px;}
+.margen {position:relative;margin:5px 0;}.margen b {position:absolute;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font-size:11px;background:var(--color);color:#172419;opacity:.2;}
+.margen b.activa{opacity:.9}.margen b.premiada{outline:2px solid white;}
+.marco{background:linear-gradient(130deg,#f4d889,#817041,#ceaa64);border-radius:10px;padding:5px;}
+.ventana {position:relative;border-radius:5px;overflow:hidden;background:#685c41;}
+#rodillos {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:clamp(250px,calc(100svh - 380px),760px);gap:3px;}
+.carrete {display:grid;grid-template-rows:repeat(3,minmax(0,1fr));position:relative;overflow:hidden;gap:1px;background:#d4c59e;}
+.casilla {position:relative;overflow:hidden;background:radial-gradient(ellipse,#fff9df,#efe4bf);}
+.casilla img,.centro img,.ficha img {width:100%;height:100%;object-fit:contain;}
+.casilla.ganadora,.casilla.farol-activo{background:radial-gradient(ellipse,#fff2b6,#e8bd6b);box-shadow:inset 0 0 0 2px #c18d45;}
+.anuncio-bonus .casilla:not(.farol-activo) img{opacity:.5}
+#trazos,.cinta {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.cinta{overflow:hidden;background:#f0e5c6;z-index:1;}.banda{height:100%;will-change:transform;}
+.paso-rodillo{height:calc(100% / var(--filas));background:center/contain no-repeat;border-bottom:1px solid #c8b995;}
+.cinta:after{content:"";position:absolute;inset:0;background:linear-gradient(#654b282e,transparent 20%,transparent 80%,#654b282e);}
+#lectura,.estado{text-align:center;padding:5px;min-height:22px;}.estado{color:var(--casino-texto);}
+.controles{border-top:1px solid #516047;padding:10px 4px 0;}.paso{gap:0;background:#102718;border:1px solid #78673e;border-radius:7px;}
+.paso button{border:0;background:transparent;color:var(--casino-dorado);width:36px;height:36px;font-weight:bold;}.paso strong{min-width:18px;text-align:center;}
+.jardin button:disabled{opacity:.45;}.tarifa{font-size:.88rem;color:#c4cebf;}
+#girar{margin-left:auto;min-width:clamp(105px,22vw,270px);font-size:1.13rem;}
+.pie{padding:10px 4px;}.pie a {text-underline-offset:3px;}
+#accionExtra{text-align:center;padding:8px;}.titulo-extra {margin-bottom:8px;color:var(--casino-dorado);}.botones{justify-content:center;flex-wrap:wrap;}
+.bonus-top{padding:12px 4px;color:var(--casino-dorado);}.bonus-top h2{font:700 clamp(22px,3vw,34px) Georgia,serif;margin:0;}
+#orbita {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:4px;height:clamp(270px,54svh,650px);border:1px solid #b0995a;padding:5px;border-radius:8px;}
+.ficha,.centro{display:grid;place-items:center;min-height:0;position:relative;border-radius:5px;overflow:hidden;}
+.ficha{background:#aab394;border:1px solid #788463;}
+.ficha.salida{background:#40303a;color:#f2dbdf;font-size:clamp(10px,1.5vw,18px);}
+.ficha.rastro-3{background:#adab7f;}.ficha.rastro-2{background:#c9ae72;}.ficha.rastro-1{background:#e9bb63;box-shadow:inset 0 0 0 2px #ffe19a;}
+.ficha.iluminada{background:#ffe7aa;box-shadow:inset 0 0 0 3px #ffcb60,0 0 10px #e5bd76;color:#322813;}
+#nucleo{grid-area:2/2/6/8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(ellipse,#21472b,#10251b);border-radius:6px;text-align:center;}
+#objetivo{color:#efd396;}#centrales{display:flex;width:86%;height:54%;gap:4px;}
+.centro{flex:1;background:#f6ebce;border:2px solid #b39a65;}.centro.acierto{background:#ffe29f;}
+.centro span{position:absolute;bottom:3%;background:#23442e;color:#ffda90;border-radius:8px;padding:0 7px;font-weight:bold;}
+#valores{display:flex;justify-content:center;gap:clamp(2px,.7vw,10px);flex-wrap:wrap;}
+#valores span{display:inline-flex;align-items:center;font-size:clamp(10px,1.2vw,16px);}#valores img{width:clamp(16px,2.3vw,35px);}
+#manual{width:min(94vw,590px);max-height:86svh;padding:22px;}#manual::backdrop{background:#031308c9;}
+#manual h2,#manual h3{font-family:Georgia,serif;color:var(--casino-dorado);}#manual h3{font-size:1.35rem;margin:18px 0 6px;}
+#manual p{margin:10px 0;font-size:.93rem;}#manual table{width:100%;}#manual td,#manual th{border-bottom:1px solid #475a41;padding:3px 7px;}
+#manual td img{width:32px;height:32px;background:#efe4bf;border-radius:5px;vertical-align:middle;margin-right:6px;}
+#manual button{background:#082b0a;color:var(--casino-dorado);border:1px solid var(--casino-dorado);padding:6px 12px;border-radius:6px;}
+#mapas{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}.mapa{display:flex;align-items:center;justify-content:center;gap:4px;background:#173620;}.mapa canvas{width:67%;height:30px;}
+#riesgo{text-align:center;margin-top:12px;padding:clamp(10px,3vw,36px);background:radial-gradient(ellipse at top,#184725,#0c2116 72%);}
+.mesa-riesgo {display:flex;justify-content:center;align-items:start;gap:clamp(8px,4vw,56px);padding:12px 0;}
+.carta-mesa,.grupo-cartas {display:grid;justify-items:center;gap:8px;}
+#opcionesCartas {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(3px,1vw,14px);}
+#cartaMesa,.carta-riesgo {width:clamp(36px,13vw,115px);aspect-ratio:2/3;}
+#cartaMesa,.carta-riesgo img{object-fit:contain;}.carta-riesgo{border:0;padding:0;background:none;perspective:600px;}
+.carta-riesgo img {width:100%;height:100%;display:block;}.carta-riesgo:enabled:hover img{filter:brightness(1.15);}
+.jardin .carta-riesgo:disabled{opacity:.8;}.jardin .descubierta:disabled{opacity:1;filter:drop-shadow(0 0 5px #dfbd70);}
+@media(max-width:620px){
+ .cabecera{align-items:flex-end;gap:3px;}.herramientas{gap:4px;}.herramientas .btn{font-size:.75rem;padding:5px;}
+ .jardin{padding-inline:5px;}.maquina{padding:7px;}.marcador{gap:2px;}.marcador small,.marcador strong{display:block;}.marcador small{font-size:.68rem;}
+ .pista{grid-template-columns:14px minmax(0,1fr) 14px;}.margen b{width:13px;height:13px;font-size:9px;}
+ #rodillos{height:clamp(230px,42svh,400px);gap:2px;}.controles{display:grid;grid-template-columns:1fr 1fr;gap:3px;}.tarifa{grid-row:2;font-size:.75rem;}#girar{grid-column:2;grid-row:1/3;width:100%;}
+ #orbita{gap:2px;padding:2px;}.pie,#objetivo,.mesa-riesgo{font-size:.8rem;}.bonus-top strong{font-size:.82rem;}#manual{padding:16px;}
+}
+
+.jardin .casilla,.jardin .cinta,.jardin .ficha:not(.salida),.jardin .centro {background-color:#0a211b;background-image:none;}
+.jardin .casilla img,.jardin .centro img,.jardin .ficha img {display:block;min-width:0;min-height:0;}
+.jardin .casilla.ganadora,.jardin .casilla.farol-activo,.jardin .ficha.iluminada,.jardin .centro.acierto {box-shadow:inset 0 0 0 4px #e8c171;}
+.jardin .ficha.rastro-1 {border:3px solid #d8b16d;}
+.jardin .ficha.rastro-2 {border:2px solid #a28b65;}
+.jardin .ficha.rastro-3 {border-color:#81704e;}
+.jardin .ficha.iluminada img {filter:brightness(1.25);}
+.casilla.ganadora::after,.casilla.farol-activo::after,.centro.acierto::after,.ficha.iluminada::after {
+    content:"";position:absolute;inset:0;border:3px solid #ebc882;border-radius:inherit;pointer-events:none;
+}

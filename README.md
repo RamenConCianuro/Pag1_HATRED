@@ -1,144 +1,148 @@
-#Esquilax Bet
+# Esquilax Bet
 
-Esquilax Bet es un prototipo de página web con temática de casino y apuestas. El proyecto cuenta con una página principal desde la cual el usuario puede acceder al juego Super 21 (Blackjack) y a la Ruleta Rusa, además de interfaces para iniciar sesión y crear una cuenta.
+Proyecto universitario de casino con créditos virtuales. La portada incluye Super 21, Ruleta Rusa, Dados, Ruleta Americana y Gabinete de Ámbar.
 
-Actualmente, el proyecto está desarrollado principalmente en el lado del cliente. Las pantallas de inicio de sesión y registro corresponden a la interfaz visual y todavía no cuentan con persistencia de usuarios, base de datos ni manejo real de fondos.
+Elastic IP del proyecto: `35.171.31.215`.
 
-Ip elastica: 35.171.31.215
+## Estructura y funcionamiento
 
-#Tecnologías utilizadas
+- `index.html`: inicio, catálogo de juegos y menú de cuenta.
+- `BlackJack.html`, `Ruleta.html` (Ruleta Rusa), `Dados.html` y `RuletaAmericana.html`: vistas de los juegos.
+- `Login.html` y `SignIn.html`: formularios de sesión y registro.
+- `Js/`, `Css/`, `Imagenes/`: recursos de la página. Alpine.js maneja los formularios y el menú. Las consultas a la API usan `fetch()`.
+- `Json/Catalogo.json`: catálogo público de juegos.
+- `api/server.js`: API Express, validaciones de las partidas y conexión a MongoDB.
 
--HTML5: estructura de las distintas páginas del sitio.
--CSS3: diseño visual, distribución de elementos, barra de navegación y ambientación con temática de casino.
--JavaScript: navegación entre páginas, interacción con menús y funcionamiento de los juegos Super 21 y Ruleta Rusa.
--Git y GitHub: control de versiones y trabajo mediante ramas.
+El navegador pide las vistas y llama a las rutas `/api/` desde el mismo origen. Nginx sirve los archivos web y pasa las solicitudes de la API a Express en `127.0.0.1:3000`. Express consulta MongoDB en `127.0.0.1:27017`.
 
-El proyecto utiliza HTML, CSS y JavaScript nativo, sin frameworks externos.
+## Base de datos y sesión
 
-#Estructura general de carpetas
+Al arrancar, Express prepara los índices de la base `esquilax_bet`. La colección `usuarios` contiene el nombre de cuenta, su hash de contraseña, su tipo, su estado y sus créditos. También guarda la partida activa cuando exista. La colección `registros` guarda el historial asociado al identificador de la cuenta.
 
-Pag1_HATRED/
-    Front.html
-    BlackJack.html
-    Ruleta.html
-    Login.html
-    SignIn.html
-    README.md
+Las cinco mesas ofrecen práctica libre sin sesión. Con sesión, la API decide los resultados y administra el saldo.
 
-    Css/
-        Front.css
-        Sesion.css
-        Super21.css
-        Ruleta.css
+Las cuentas nuevas son de tipo `jugador` y reciben 1.000 créditos. Un administrador solo puede editar su propio saldo. Para habilitar una cuenta administradora, primero regístrala y después cambia su campo `tipo` a `admin` en MongoDB. El registro público siempre crea jugadores.
 
-    Js/
-        Front.js
-        Sesion.js
-        Super21.js
-        Ruleta.js
+El inicio de sesión devuelve un JWT firmado que dura dos horas. El navegador lo guarda y lo envía como `Authorization: Bearer <token>`. Express verifica que el token sea válido y que la cuenta esté activa antes de atender cada ruta protegida.
 
-    Imagenes/
-        background.png
-        blackjackicon.jpg
-        house-door-fill.svg
-        person-circle.svg
-        bala.png
-        calavera.png
-        cilindro_revolver.png
-        simbolo_dinero.png
-        cards/
-            BACK.png
-            imágenes de las cartas utilizadas por Super 21
+## Rutas
+
+| Método y ruta | Acceso | Función |
+|---|---|---|
+| `POST /api/registro` | Público | Crea una cuenta con contraseña protegida mediante bcrypt. |
+| `POST /api/login` | Público | Comprueba las credenciales y emite el JWT. |
+| `GET /api/operaciones/:id` | Cuenta activa | Consulta si la operación propia está liquidada y devuelve su resultado. |
+| `POST /api/logout` | JWT de la sesión | Revoca ese token hasta su vencimiento. Devuelve 200 al confirmar y 401 si el token ya es inválido. |
+| `GET /api/perfil` | Cuenta activa | Devuelve el perfil y el saldo de la cuenta. |
+| `PUT /api/perfil/creditos` | Administrador | Cambia su saldo propio cuando no juega. |
+| `GET /api/partidas/actual` | Cuenta activa | Recupera la partida en curso, la última partida cerrada, el saldo disponible y la revisión de estado. |
+| `POST /api/partidas` | Cuenta activa | Inicia o retoma el juego y descuenta la apuesta una vez. |
+| `POST /api/partidas/accion` | Cuenta activa | Ejecuta una acción y liquida la partida si termina. |
+| `POST /api/dados/lanzar` | Cuenta activa | Recibe `operacion`, apuesta y predicción, sortea dos dados y registra el resultado y el saldo. |
+| `POST /api/ruleta-americana/giro` | Cuenta activa | Recibe `operacion` y las fichas de la mesa (`apuestas: [{clave, monto}]`), descuenta la apuesta, sortea una de las 38 casillas y paga en una sola escritura. |
+| `GET /api/registros` | Cuenta activa | Muestra las 20 partidas propias más recientes. |
+| `POST /api/registros` | Cuenta activa | Confirma una partida propia ya registrada por su identificador. |
+| `GET /api/estadisticas` | Cuenta activa | Cuenta todas las partidas, victorias y derrotas propias. |
+
+El servidor calcula el resultado y el pago. Guarda el saldo y el resultado pendiente de archivar en una sola escritura sobre el usuario. Luego archiva el registro por su identificador único. Si se interrumpe el archivado, la consulta del historial o el inicio de la siguiente partida lo reintenta.
+
+Cada cuenta tiene una partida activa a la vez y puede retomarla al recargar. En Super 21, las victorias pagan 1,5 veces la apuesta, los empates la devuelven y en las derrotas se pierde. En Ruleta Rusa se reserva el saldo con el que empieza la ronda. Los créditos que muestra la mesa durante la ronda son provisionales y se confirman al desistir o al terminar. Desistir sin disparar devuelve el saldo inicial. El saldo máximo es de 10.000 créditos.
+
+## Gabinete de Ámbar
+
+Abre Gabinete de Ámbar desde la portada o búscalo por “tragaperras”. Cada línea cuesta 10 créditos. En práctica libre cada giro muestra su premio en puntos. La URL histórica `JardinLunar.html` sigue funcionando y las partidas guardadas con el nombre anterior pueden retomarse. Con una sesión iniciada, Express procesa los giros y las cartas, y MongoDB conserva la partida y el saldo.
+
+La animación completa viene seleccionada. En Cómo jugar puedes alternar al modo suave. Tres, cuatro o cinco faroles activan uno, dos o tres intentos de bonus. Los giros son automáticos y cada salida, situada en una esquina, consume un intento. Al doblar, la mesa muestra una carta descubierta junto a cuatro reversos de Super 21. Elige una carta para voltearla o cobra el premio.
+
+Para publicar esta versión, descomprime el proyecto completo en la carpeta de la aplicación. Express carga las reglas desde `../Js/JardinLunar/reglas.js`, por lo que `api/` y `Js/` deben quedar al mismo nivel. Copia los recursos públicos a la raíz estática de Nginx y reinicia la API. El único JavaScript en `api/` es `server.js`. Usa la configuración de entorno de tu instancia.
+
+## Ruleta Americana
+
+La mesa tiene 38 casillas (0 a 36 y 00, que internamente es el 37). Con cuenta, el servidor valida cada apuesta contra la mesa, sortea con `randomInt(38)`, calcula el pago (pleno 35, división 17, calle 11, cuadro 8, seisena 5, docena y columna 2, apuestas simples 1; el 0 y el 00 no cuentan en las apuestas exteriores) y guarda saldo y registro igual que los otros juegos. El navegador solo anima la bola hasta la casilla recibida. En práctica puedes colocar fichas libremente. La mesa muestra la ganancia neta del giro y el historial local.
+
+## Dados y práctica libre
+
+En Dados se elige paridad, suma exacta o un doble. Con sesión se admiten apuestas enteras de 100 a 5.000 créditos dentro del saldo. El servidor calcula el resultado. Al alcanzar el límite de saldo, la mesa indica qué premio se acreditó. En las cinco mesas los invitados pueden repetir las rondas sin consumir créditos. En Super 21 y Dados el importe de referencia solo determina los puntos del resultado. En Ruleta Rusa la ganancia de práctica se expresa por unidad jugada.
+
+## Ejecutar en AWS
+
+1. Actualiza en EC2 la rama con el frontend y la API de esta versión.
+2. Entra a `/home/ubuntu/Pag1_HATRED/api` y ejecuta `npm ci`.
+3. Si todavía no existe `.env`, copia `.env.example` a `.env` y configura un `JWT_SECRET` largo y aleatorio. Mantén el archivo fuera de Git y aplica `chmod 600 .env`.
+4. Con MongoDB activo, ejecuta `npm start` desde `api/` para comprobar el arranque. Detén esa instancia de prueba antes de iniciar PM2.
+5. Desde `api/`, inicia la API con `pm2 start server.js --name esquilax-api`. Si ese proceso ya existe, usa `pm2 restart esquilax-api`. Para recuperar el proceso tras reiniciar la instancia, ejecuta `pm2 startup`, sigue sus instrucciones y ejecuta `pm2 save`.
+6. Comprueba que Nginx reenvíe las rutas `/api/` a Express conservando ese prefijo, y que los archivos privados queden fuera del directorio público. Publica los HTML y las carpetas `Css/`, `Js/`, `Imagenes/`, `Json/` y `Vendor/` en la raíz estática de Nginx. Mantén `api/` en la ruta privada de PM2. El proxy debe conservar el prefijo, por ejemplo `location /api/ { proxy_pass http://127.0.0.1:3000; }`. Mantén MongoDB y Express en interfaces locales.
+7. Abre la URL pública y comprueba el flujo desde el navegador. Usa HTTPS para enviar credenciales en el sitio público.
+
+## Pruebas de aceptación
+
+| Prueba | Resultado esperado |
+|---|---|
+| Registrar una cuenta y entrar con su contraseña. Intentar una cuenta duplicada o una contraseña incorrecta. | El registro y el login válidos funcionan. Los datos inválidos se rechazan. |
+| Abrir una ruta protegida sin sesión, con token inválido o con token vencido. | La API responde `401`. |
+| Probar la edición de créditos con un jugador y con un administrador. | El jugador recibe `403`. El administrador puede editar su saldo propio sin partida en curso. |
+| Abrir dos cuentas y comparar su perfil e historial. | Cada cuenta ve únicamente sus datos. |
+| Apostar en Super 21, recargar, continuar y terminar. | Se recupera la partida. El saldo y el historial coinciden con el resultado. |
+| Iniciar una ronda de Ruleta, desistir sin disparar y luego jugar otra ronda. | La primera devuelve el saldo. La segunda aplica las reglas del juego según el resultado. |
+| Volver a consultar el perfil y el historial después de reiniciar Express. | MongoDB conserva los datos. |
+| Repetir registro, login y una partida desde la URL publicada. | La página y las rutas `/api/` funcionan a través de Nginx. |
+
+Comprobación posterior al despliegue: abre la URL pública, registra una cuenta y verifica el saldo después de una jugada de Dados. Para comprobar la ruta de Nginx desde EC2, ejecuta `curl -i http://127.0.0.1/api/perfil` con la cabecera Host de tu sitio si usas un dominio. La respuesta esperada sin sesión es JSON con HTTP 401. Confirma el servicio con `sudo nginx -t`, `systemctl is-active mongod nginx` y `pm2 status`.
+Verificado localmente con MongoDB: registro y login, JWT rechazado cuando falta o no es válido, permisos de administrador, privacidad del historial, liquidación sin pagos duplicados, estadísticas completas y recuperación de saldo y partida al reiniciar Express.
+
+También se verificaron en Chromium las cinco mesas en práctica y con sesión, el cierre del reglamento al pulsar fuera, el giro de los dados, la revelación de la carta oculta, las cartas sucesivas del dealer, el bonus de cuatro esquinas y el tope de saldo. Las pruebas se ejecutaron en local con Express y MongoDB.
 
 
-##Descripción de la estructura
+## Apuestas, acceso y cierre de sesión
 
--Front.html: página principal de Esquilax Bet.
--BlackJack.html: interfaz del juego Super 21.
--Ruleta.html: interfaz del juego Ruleta Rusa.
--Login.html: formulario de inicio de sesión.
--SignIn.html: formulario de creación de cuenta.
--Css/: contiene los estilos de las distintas páginas.
--Js/: contiene la lógica e interacciones desarrolladas en JavaScript.
--Imagenes/: contiene el fondo, iconos, imagen principal del juego, las imágenes de la baraja y las imágenes de la Ruleta Rusa (cilindro, bala, calavera y símbolo de dinero).
+Dados y Ruleta Americana envían una clave de operación de 32 caracteres hexadecimales en el campo `operacion`. La solicitud se conserva por cuenta, mesa y operación en el almacenamiento local. Después de una interrupción o un conflicto ambiguo, la mesa consulta primero el recibo. Si no existe, conserva la solicitud y solo la reenvía mediante Reintentar apuesta, con confirmación del usuario y la misma clave. Consultar operación no realiza apuestas. La mesa vuelve a admitir apuestas cuando confirma el saldo actual. Un recibo guardado permite recuperar el resultado sin repetir su animación. Tras cuatro reintentos automáticos queda disponible la consulta manual.
 
-#Principales funcionalidades
+El login cuenta hasta cinco intentos por cuenta y origen y hasta 120 fallos por origen, con un techo separado de 1.200 solicitudes por origen en cada ventana fija de quince minutos. Un login válido reinicia el contador de esa combinación. Al superar un límite, la API responde 429 con Retry-After. La sesión se elimina del navegador incluso si falta conexión. La revocación remota solo queda confirmada si la API responde.
 
-Página principal:
+En EC2 con un único Nginx frente a Express, añade `proxy_set_header X-Forwarded-For $remote_addr;` dentro de `location /api/`. Express escucha en loopback y confía en el proxy local. Si hay otro balanceador delante, configura primero la identificación de clientes en Nginx con los proxies de confianza de esa instalación.
 
-La página principal funciona como punto de entrada al sitio e incluye:
+Publica los HTML y los scripts versionados junto con la API. Configura Nginx para que las respuestas HTML (incluida la portada en /) lleven `Cache-Control: no-cache`, de modo que el navegador revalide el documento. Comprueba la cabecera con `curl -I` contra la URL pública de la portada y de Dados.html. Recarga las pestañas que seguían abiertas durante el despliegue.
 
--Barra de navegación con acceso al inicio.
--Botones para acceder a las páginas de inicio de sesión y creación de cuenta.
--Icono de usuario con un menú desplegable.
--Acceso al juego Super 21 mediante una imagen utilizada como botón.
--Acceso a la Ruleta Rusa mediante una tarjeta con imagen y botón para jugar.
--Diseño inspirado en un casino, utilizando tonos verde oscuro, dorado, negro y rojo.
 
-Inicio de sesión y creación de cuenta:
+## Sincronización de partidas y créditos
 
-El proyecto incluye páginas separadas para:
+`revisionMesa` es un contador por cuenta: aumenta en la misma escritura de MongoDB que cambia el saldo o el turno, incluso si el saldo no cambia. El perfil, las respuestas de las acciones y `/api/partidas/actual` incluyen su valor. Las cuentas que no lo tengan se leen como revisión 0 y lo adquieren en su primera modificación; no se requiere migración para las cuentas creadas por versiones anteriores. No reinicies ni modifiques este contador al administrar el saldo.
 
--Iniciar sesión, ingresando correo y contraseña.
--Crear una cuenta, ingresando correo y contraseña.
--Volver a la página principal.
+Las cinco mesas consultan el estado autorizado al recibir avisos de otras pestañas, recuperar el foco o reconectar. Las respuestas de revisiones anteriores no sustituyen el saldo confirmado. Super 21, Ruleta Rusa y Gabinete de Ámbar reconcilian también el identificador y turno de su partida. Una animación local en curso finaliza antes de reconciliar su mesa; una consulta no inicia giros ni ejecuta jugadas. En Ruleta Rusa y Gabinete, si se detecta una ronda ajena a la pestaña que aún requiere una acción automática (giro inicial o bonus), se ofrece retomar expresamente la partida.
 
-Por el momento, estos formularios corresponden al front-end y no almacenan ni validan usuarios mediante un servidor o una base de datos.
+Publica esta API y todos los recursos versionados conjuntamente, recarga las pestañas antiguas y comprueba con dos pestañas que el turno y el saldo se actualizan al terminar una partida. Comprueba además que una respuesta de jugada anterior no reemplaza una revisión posterior.
 
-Menú de usuario:
+## Verificación de entrega y pruebas reproducibles
 
-El icono de usuario de la barra permite mostrar u ocultar un pequeño menú mediante JavaScript. Actualmente informa que es necesario iniciar sesión para acceder a la cuenta.
+Base de esta revisión: Pag1_HATRED(20261208-001934).zip. La revisión se hizo con las copias de trabajo incluidas en ese archivo. La rama local rama-tomas tenía cambios sin confirmar y archivos sin seguimiento, incluidos Vendor/, Js/Mesa.js y Js/JardinLunar/reglas.js. Este último también es una dependencia de arranque de Express. Si el despliegue se hace con Git, confirma que esos archivos y la versión revisada de api/server.js estén en el commit que usarás en EC2.
 
-La estructura está preparada para que posteriormente este espacio pueda mostrar información del usuario, saldo u otras opciones relacionadas con la cuenta.
+Las colecciones adicionales son sesionesRevocadas (huella de sesión cerrada y caducidad) e intentosLogin (contadores y expiración). Ambas tienen índices de expiración. El servidor toma JWT_SECRET de su entorno.
 
-Cuentas de prueba:
+### Prueba de aceptación
 
-El proyecto incluye cuentas ya creadas, definidas en Json/Cuentas.json. Al iniciar sesión, el usuario y la contraseña ingresados se comparan con esa lista.
+Con Node 18 o posterior, desde la raíz privada del proyecto, ejecuta contra tu instalación de pruebas:
 
--Jugador1: contraseña 1234, tipo normal, 1000 créditos iniciales.
--Jugador2: contraseña 2345, tipo normal, 2500 créditos iniciales.
--Jugador3: contraseña 3456, tipo normal, 500 créditos iniciales.
--Admin: contraseña admin123, tipo administrador, 5000 créditos iniciales.
+```sh
+node pruebas/aceptacion.cjs http://127.0.0.1:3000
+```
 
-Los créditos de cada cuenta se guardan en el navegador (localStorage) y se actualizan con las partidas de Super 21 y Ruleta Rusa, con un máximo de 10000. La cuenta Admin puede modificar su propio saldo desde el menú de usuario.
+Sustituye el último argumento por la URL pública HTTPS para repetir la misma prueba a través de Nginx. El script crea dos jugadores de prueba, liquida una apuesta con créditos virtuales y cierra ambas sesiones. El historial y los dos usuarios quedan en la base. El proceso termina con código 0 si todas las comprobaciones pasan.
 
-Super 21 / Blackjack:
+- Verifica registro válido, inválido y duplicado; login válido e incorrecto; las 12 rutas internas sin JWT y con JWT inválido; revocación individual; aislamiento de recibos, saldo e historial; rechazo de la edición de créditos por un jugador.
+- Para comprobar la caducidad desde la web, inicia sesión con una cuenta de prueba, déjala abierta durante más de dos horas y vuelve a abrir su perfil. En la pestaña Red del navegador comprueba el 401 de la API y vuelve a iniciar sesión.
+- Para comprobar persistencia en EC2, juega con la cuenta de prueba y anota su saldo y el último registro. Reinicia solo Express con `pm2 restart esquilax-api` (ajusta el nombre al proceso existente). Vuelve a consultar perfil e historial. Deben coincidir.
+- Abre desde otro equipo la URL pública y completa registro, login, partida y consulta del saldo. Comprueba que los HTML, Vendor y las imágenes cargan y que la petición a /api/perfil responde en ese mismo origen. En EC2, verifica la configuración activa de Nginx y que los puertos de Express y MongoDB solo estén disponibles dentro del servidor. Comprueba también el grupo de seguridad de AWS.
 
-El proyecto incorpora un juego funcional de Super 21 desarrollado en JavaScript.
+### Resultados observados en local
 
-Entre sus funciones se encuentran:
+Se utilizó MongoDB con datos temporales y el código del ZIP. Las 12 rutas internas devolvieron 401 en los 36 casos sin token, con token inválido y con token vencido. Se verificaron hash bcrypt, validez del JWT durante dos horas, rechazo a un jugador que intentó modificar créditos y aislamiento entre dos cuentas. Se reinició Express y permanecieron tanto los 875 créditos como la partida de 125. Se comprobaron liquidaciones y se probaron las ocho vistas en Chromium a 390 y 1280 píxeles de ancho. El flujo de registro, login, jugada de Dados y consulta de saldo e historial funcionó mediante un proxy local del mismo origen. Las dependencias usadas coincidían en versión con el lockfile; la prueba local no incluyó una descarga limpia del registro npm. Pendientes en EC2: npm ci, MongoDB, Nginx, PM2, Elastic IP y comprobación desde la URL pública.
 
-Creación de una baraja de 52 cartas.
-Mezcla aleatoria de la baraja.
-Reparto inicial de cartas al jugador y al dealer.
-Carta oculta del dealer.
-Cálculo automático del valor de cada mano.
-Tratamiento del As como 11 o 1 dependiendo del puntaje.
-Opción Pedir para recibir una nueva carta.
-Opción Plantar para terminar el turno del jugador.
-El dealer solicita cartas automáticamente mientras tenga menos de 17 puntos.
-Comparación de puntajes para determinar victoria, derrota o empate.
-Visualización de las cartas mediante imágenes.
-Presentación del resultado de la partida en pantalla.
+### Datos para Canvas
 
-Ruleta Rusa:
-
-El proyecto incorpora un juego funcional de Ruleta Rusa desarrollado en JavaScript.
-
-Entre sus funciones se encuentran:
-
-Revólver con un cilindro de 6 recámaras y una sola bala.
-Elección por parte del usuario de la recámara donde se coloca la bala.
-Ocultamiento de la bala y giro del cilindro a alta velocidad.
-Opción Detener para frenar el cilindro de forma brusca; la posición final de la bala es aleatoria.
-El cilindro se gira una sola vez por ronda; después solo se puede elegir entre Disparar o Desistir.
-Opción Disparar para efectuar el disparo de la recámara actual.
-Indicador de la recámara actual, que avanza a la siguiente en sentido horario después de cada disparo seguro.
-Símbolo de dinero cuando la recámara está vacía y símbolo de calavera cuando el disparo contiene la bala.
-Multiplicador del saldo con cada disparo seguro: x1.5, x2, x2.5, x3 y x3.5 (hasta el disparo 5), calculado sobre el saldo con el que comenzó la ronda.
-Si el disparo contiene la bala, el saldo se multiplica por 0 y se pierde todo.
-Opción Desistir para conservar lo ganado y reiniciar el juego; hay que colocar la bala nuevamente.
-Término automático de la ronda al sobrevivir los 5 disparos seguros, ya que la última recámara contiene la bala.
-Actualización del saldo simulado de la cuenta después de cada disparo, con un máximo de 10000 créditos.
-Modo invitado: sin iniciar sesión se puede jugar, pero sin créditos.
-Reglamento desplegable y presentación del resultado de la partida en pantalla.
+| Campo | Dato |
+|---|---|
+| Proyecto | Esquilax Bet, casino de créditos virtuales |
+| Elastic IP declarada en este proyecto | 35.171.31.215 (comprobar asociación en AWS) |
+| Repositorio configurado en Git | https://github.com/RamenConCianuro/Pag1_HATRED |
+| URL pública | Completar con la URL comprobada tras el despliegue |
+| Integrantes | Completar con los nombres oficiales del grupo |

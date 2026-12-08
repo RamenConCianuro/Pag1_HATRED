@@ -1,0 +1,84 @@
+.solo-usuario { display: none; }
+.modo-usuario .solo-usuario { display: block; }
+
+.dato {
+    background: #082b0a;
+    border: 1px solid rgba(213, 173, 83, .55);
+    border-radius: 10px;
+    padding: 8px;
+    font-size: .85rem;
+}
+.dato strong { display: block; color: var(--casino-dorado); font-size: 1.25rem; }
+
+.resultado-msg { margin: 6px 0 10px; min-height: 2.4rem; font-size: clamp(1.1rem, 3.5vw, 1.4rem); font-weight: bold; color: var(--casino-dorado); }
+.resultado-msg.win { color: #8fe3a5; }
+.resultado-msg.lose { color: #ef5558; }
+
+/* La pista exterior queda quieta; el rotor y la bola son capas independientes. */
+.ruleta-escena { position: relative; width: 100%; max-width: 460px; aspect-ratio: 1; margin: 0 auto; isolation: isolate; }
+#rueda, #rotor-ruleta { display: block; width: 100%; height: 100%; }
+#rotor-ruleta, #orbita-bola { position: absolute; inset: 0; transform-origin: 50% 50%; pointer-events: none; will-change: transform; }
+#orbita-bola { visibility: hidden; }
+#bola-ruleta { position: absolute; left: 50%; top: 5.87%; width: 3.45%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 32% 28%, white 0%, #f9f9f9 28%, #c7c7cc 70%, #85858b 100%); box-shadow: 1px 2px 4px #000b; }
+.resultado { min-height: 90px; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; }
+.numero-grande {
+    flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
+    font: 700 1.9rem Georgia, "Times New Roman", serif; color: #fff; border: 3px solid var(--casino-dorado);
+}
+.detalle { margin: 0; padding: 0; list-style: none; font-size: .95rem; }
+.detalle b { color: var(--casino-dorado); }
+.r { background: #b3202a; }
+.b { background: #16161b; }
+.g { background: #0f7a4a; }
+
+/* Fichas */
+.fichas { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.boton-ficha {
+    width: 56px; height: 56px; border-radius: 50%; border: 4px dashed rgba(255, 255, 255, .85);
+    font-weight: 700; cursor: pointer; box-shadow: 0 3px 6px rgba(0, 0, 0, .5);
+}
+.boton-ficha.sel { outline: 3px solid var(--casino-dorado); outline-offset: 3px; transform: translateY(-2px); }
+.boton-ficha:disabled { opacity: .5; cursor: not-allowed; }
+.boton-ficha:focus-visible { outline: 3px solid var(--casino-texto); outline-offset: 3px; }
+.c10 { background: #f1f1f1; color: #111; }
+.c50 { background: #c4283a; color: #fff; }
+.c100 { background: #2a5fb8; color: #fff; }
+.c500 { background: #2e8b57; color: #fff; }
+.c1000 { background: #18181c; color: #fff; }
+
+/* Tablero */
+.tablero-wrap { overflow-x: auto; padding-bottom: 6px; }
+#tablero {
+    position: relative; margin: 0 auto; background: #0f5a32; border: 6px solid #3a2113; border-radius: 6px;
+    box-shadow: 0 0 0 2px var(--casino-dorado), 0 12px 30px rgba(0, 0, 0, .6); user-select: none; touch-action: manipulation;
+}
+.celda {
+    position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer;
+    border: 1px solid rgba(232, 199, 121, .6); font: 700 calc(var(--u) * .4) Georgia, "Times New Roman", serif;
+}
+.celda.o { background: transparent; font: 600 calc(var(--u) * .27) system-ui, sans-serif; }
+.celda.resaltada { filter: brightness(1.5) saturate(1.2); z-index: 2; }
+.celda:focus-visible { outline: 3px solid var(--casino-texto); outline-offset: -3px; z-index: 4; }
+.rombo { display: block; width: calc(var(--u) * .5); height: calc(var(--u) * .5); transform: rotate(45deg) scale(.8); border: 1px solid rgba(255, 255, 255, .55); }
+.punto { position: absolute; z-index: 3; border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; }
+.punto:hover { background: rgba(255, 255, 255, .35); }
+.ficha {
+    position: absolute; z-index: 5; width: calc(var(--u) * .62); height: calc(var(--u) * .62); border-radius: 50%;
+    transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none;
+    font: 700 calc(var(--u) * .24) system-ui, sans-serif; border: 3px dashed rgba(255, 255, 255, .85); box-shadow: 0 2px 5px rgba(0, 0, 0, .65);
+}
+
+/* Historial */
+.historial summary { cursor: pointer; padding: 14px 16px; font-size: 1.1rem; color: var(--casino-dorado); list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.historial summary::-webkit-details-marker { display: none; }
+.historial summary::after { content: "▾"; transition: transform .25s; }
+.historial[open] summary::after { transform: rotate(180deg); }
+.historial[open] summary { border-bottom: 1px solid rgba(213, 173, 83, .4); margin-bottom: 8px; }
+.historial table { --bs-table-bg: transparent; --bs-table-color: var(--casino-texto); --bs-table-border-color: rgba(213, 173, 83, .25); }
+.historial th { color: var(--casino-dorado); font-weight: normal; }
+.historial td.w { color: #8fe3a5; }
+.historial td.l { color: #ef5558; }
+.vacio td { text-align: center; opacity: .6; }
+.num-badge { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 50%; color: #fff; font-weight: 700; border: 2px solid var(--casino-dorado); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

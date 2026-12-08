@@ -4,21 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Super 21</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
-        crossorigin="anonymous">
+    <link rel="stylesheet" href="Vendor/bootstrap.min.css">
     <link rel="stylesheet" href="Css/Super21.css">
-    <script src="Js/Cuentas.js" defer></script>
+    <script src="Js/Mesa.js"></script>
+    <script src="Js/Partidas.js?v=d7365dee1ea0"></script>
+    <script src="Js/Cuentas.js?v=79191b2a5bd3" defer></script>
 
-    <script>
-        const modoUsuario = localStorage.getItem("sesion") !== null;
-        if (modoUsuario) document.documentElement.classList.add("modo-usuario");
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="Vendor/alpine.min.js" defer></script>
+    <link rel="stylesheet" href="Css/Casino.css">
 </head>
 <body class="d-flex flex-column">
-    <div class="barra" x-data="cuentaInicio()" x-init="cargarCuenta()" @saldo-actualizado.window="actualizarCreditos()">
+    <div class="barra" x-data="cuentaInicio()" x-init="cargarCuenta()" @saldo-actualizado.window="actualizarCreditos($event)">
         <div class="container py-3 d-flex flex-wrap align-items-center justify-content-center justify-content-md-between gap-3">
             <div class="d-flex align-items-center gap-3">
                 <a href="index.html" class="btn btn-outline-dorado boton-icono" aria-label="Inicio">
@@ -55,9 +51,9 @@
 
                                 <div class="datos">
                                     <div class="mb-2">Estadísticas</div>
-                                    <div>Partidas: 0</div>
-                                    <div>Victorias: 0</div>
-                                    <div>Derrotas: 0</div>
+                                    <div>Partidas: <span x-text="estadisticas.partidas"></span></div>
+                                    <div>Victorias: <span x-text="estadisticas.victorias"></span></div>
+                                    <div>Derrotas: <span x-text="estadisticas.derrotas"></span></div>
                                 </div>
 
                                 <form class="datos" x-show="cuenta.tipo === 'admin'"
@@ -89,29 +85,9 @@
 
         <div class="row justify-content-center mb-3">
             <div class="col-12 col-lg-10 col-xl-9 d-flex justify-content-end">
-                <div class="reglamento" x-data="{ mostrar: false }" @click.outside="mostrar = false">
-                    <button class="btn btn-outline-dorado" @click="mostrar = !mostrar">
-                        Reglamento
-                    </button>
-
-                    <div class="reglamento-panel" x-show="mostrar" x-cloak>
-                        <h4 class="text-center mb-3 texto-dorado">Reglamento de Super 21</h4>
-
-                        <h5>1. Objetivo</h5>
-                        <p>Conseguir un puntaje lo más cercano posible a 21, sin superarlo. Se juega contra el dealer.</p>
-
-                        <h5>2. Valor de las cartas</h5>
-                        <p>Las cartas del 2 al 10 valen su número. J, Q y K valen 10. El As vale 1 u 11, según el valor que más convenga para acercarse a 21 sin pasarse.</p>
-
-                        <h5>3. Turno del jugador</h5>
-                        <p>Puedes elegir entre Pedir una carta adicional o Plantar para conservar tu puntaje.</p>
-
-                        <h5>4. Derrota inmediata</h5>
-                        <p>Si superas los 21 puntos, pierdes automáticamente. El dealer no juega su turno.</p>
-
-                        <h5>5. Turno del dealer y resultado</h5>
-                        <p>Si te plantas sin pasarte, juega el dealer. Gana quien quede más cerca de 21 sin superarlo. Si el dealer se pasa, ganas; si los puntajes son iguales, hay empate.</p>
-                    </div>
+                <div class="herramientas">
+                    <button id="sonido" class="btn btn-outline-dorado" aria-pressed="true">Sonido activo</button>
+                    <button id="guia" class="btn btn-outline-dorado">Cómo jugar</button>
                 </div>
             </div>
         </div>
@@ -119,10 +95,11 @@
         <div class="row justify-content-center mb-3" id="panel-apuesta">
             <div class="col-12 col-md-8 col-lg-6">
                 <div class="apuesta-panel">
-                    <h4 class="texto-dorado">Ingresar apuesta</h4>
-                    <p>Saldo disponible: <span id="saldo">0</span> créditos</p>
+                    <h4 class="texto-dorado">Preparar partida</h4>
+                    <p class="cuenta-solo">Saldo disponible: <span id="saldo">0</span> créditos</p>
+                    <p class="practica-solo">Práctica libre. Elige un importe de referencia para calcular la ganancia.</p>
                     <form id="form-apuesta">
-                        <input type="number" id="monto-apuesta" min="1" step="1" class="form-control mb-3" placeholder="Créditos para apostar">
+                        <input type="number" id="monto-apuesta" min="1" step="1" class="form-control mb-3" value="100" required max="10000" aria-label="Importe de la jugada">
                         <button type="submit" class="btn btn-dorado w-100">Iniciar partida</button>
                     </form>
                     <p id="error-apuesta" class="mt-3 mb-0"></p>
@@ -149,17 +126,33 @@
                     </div>
                     <p id="resultadoss" class="text-center mb-0" aria-live="polite"></p>
                     <div id="panel-fin" class="text-center mt-3">
-                        <p>Saldo disponible: <span id="saldo-final"></span> créditos</p>
+                        <p class="cuenta-solo">Saldo disponible: <span id="saldo-final"></span> créditos</p>
                         <button id="otra-partida" class="btn btn-dorado">Otra partida</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <script>
-        const archivoJuego = document.createElement("script");
-        archivoJuego.src = modoUsuario ? "Js/Super21Usuario.js" : "Js/Super21.js";
-        document.head.appendChild(archivoJuego);
-    </script>
+    <script src="Js/Super21.js"></script>
+    <script src="Js/Super21Usuario.js?v=0e84eccde89f"></script>
+<dialog id="manual" aria-labelledby="titulo-guia">
+        <div class="dialog-top"><h2 id="titulo-guia">Cómo jugar</h2><button class="cierre" aria-label="Cerrar guía">×</button></div>
+
+                        <h3>Objetivo</h3>
+                        <p>Conseguir un puntaje lo más cercano posible a 21, sin superarlo. Se juega contra el dealer.</p>
+
+                        <h3>Valor de las cartas</h3>
+                        <p>Las cartas del 2 al 10 valen su número. J, Q y K valen 10. El As vale 1 u 11, según el valor que más convenga para acercarse a 21 sin pasarse.</p>
+
+                        <h3>Turno del jugador</h3>
+                        <p>Puedes elegir entre Pedir una carta adicional o Plantar para conservar tu puntaje.</p>
+
+                        <h3>Derrota inmediata</h3>
+                        <p>Si superas los 21 puntos, pierdes automáticamente. El dealer no juega su turno.</p>
+
+                        <h3>Turno del dealer y resultado</h3>
+                        <p>Si te plantas sin pasarte, juega el dealer. Gana quien quede más cerca de 21 sin superarlo. Si el dealer se pasa, ganas; si los puntajes son iguales, hay empate.</p>
+                    <h3>Ganancia</h3><p>Una victoria paga 1,5 veces el importe jugado, incluida la apuesta. El empate devuelve la apuesta. En práctica se muestra la ganancia en puntos.</p><button class="cierre">Volver al juego</button>
+    </dialog>
 </body>
 </html>
